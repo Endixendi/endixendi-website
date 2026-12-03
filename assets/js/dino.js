@@ -6,6 +6,13 @@
  *  - pauza (P / przycisk / automatycznie po ukryciu karty)
  *  - zmienna wysokość skoku (przytrzymaj = wyżej), bufor skoku, szybkie opadanie
  *  - nowe przeszkody: grupy kaktusów, szybkie drony z ostrzeżeniem
+ *  - drony latają na 3 wysokościach (wysoko = nic nie rób, środek = kucnij lub skocz, nisko = skocz)
+ *  - easter eggi na niebie co 5000 pkt (UFO, UFO z paczką, meteory, rakieta, Księżyc, kosmici, złota kometa)
+ *  - 7 biomów, każdy z własną mechaniką (burze piaskowe, grawitacja, kule ognia, dłuższe power-upy...)
+ *  - fala dronów co 10 000 pkt (nagroda: pełna tarcza)
+ *  - nowe power-upy: Dash, EMP, Lekkość
+ *  - duch najlepszego biegu (włącznik), Top 3 wyników, ukryty kod, 24 osiągnięcia
+ *  - płynność niezależna od odświeżania ekranu (60 / 144 / 300 Hz): stałe kroki fizyki, limit FPS w ustawieniach
  *  - power-upy: magnes, spowolnienie czasu, punkty x2
  *  - biomy zmieniające się wraz z wynikiem
  *  - cząsteczki, wstrząsy ekranu, ślad, squash & stretch, wolne tempo przy śmierci
@@ -74,9 +81,31 @@ const GROUND_MARGIN = 15;
 
 const JUMP_BUFFER_TIME = 0.12;   // s - skok wciśnięty tuż przed lądowaniem i tak się wykona
 const POWER_DURATION = 7;        // s - czas działania power-upów
+const POWER_DEFS = {             // czas działania każdego power-upa (EMP działa natychmiast)
+    magnet: POWER_DURATION,
+    slow:   POWER_DURATION,
+    double: POWER_DURATION,
+    dash:   3.5,
+    float:  POWER_DURATION
+};
 const MAX_GAME_SPEED = 820;
 const MAX_PARTICLES = 350;
 const START_SPEED = 350;
+const MAX_STEP = 1 / 120;    // maks. krok symulacji (s) - fizyka jest taka sama na 60, 144 i 300 Hz
+
+// Wysokości lotu dronów (y górnej krawędzi drona)
+//  high - leci nad głową stojącego Dino: NIE skacz (skok = zderzenie), po prostu biegnij
+//  mid  - na wysokości głowy: kucnij (S / ↓) albo przeskocz
+//  low  - tuż nad ziemią: kucanie nie pomoże, trzeba skoczyć
+const DRONE_LANES = {
+    high: V_HEIGHT - 118,
+    mid:  V_HEIGHT - 68,
+    low:  V_HEIGHT - 42
+};
+const EGG_INTERVAL = 5000;   // co ile punktów pojawia się easter egg na niebie
+const WAVE_INTERVAL = 10000; // co ile punktów nadlatuje fala dronów
+const GHOST_HZ = 20;         // próbek na sekundę w nagraniu ducha
+const GHOST_MAX = 6000;      // maks. długość nagrania (5 minut)
 
 let scale = 1;
 
@@ -92,7 +121,19 @@ let items = [];
 let particles = [];
 let toasts = [];
 let warnings = [];
-let activeUfo = null;
+let skyEvents = [];   // aktywne easter eggi na niebie
+let lastDroneLane = null;
+let ambient = [];            // pył, śnieg, iskry (efekty biomów)
+let gust = null;             // trwająca burza piaskowa
+let nextGustIn = 8;
+let spawnAcc = 0;
+let wave = null;             // trwająca fala dronów
+let nextWaveScore = WAVE_INTERVAL;
+let flash = 0;               // biały błysk (EMP, kod)
+let ghostRec = [];           // nagranie bieżącego biegu
+let ghostSampleT = 0;
+let konamiArmed = false;
+let konamiBuf = [];
 
 let score = 0;
 let gameOver = false;
@@ -123,11 +164,16 @@ highScoreEl.textContent = highScore;
 let shieldEnergy = 0;
 
 // Power-upy (pozostały czas w sekundach)
-const power = { magnet: 0, slow: 0, double: 0 };
+const power = { magnet: 0, slow: 0, double: 0, dash: 0, float: 0 };
+const powerMax = {};   // pełny czas ostatnio zebranego power-upa (do paska)
 
 // Statystyki jednego biegu
 function createRun() {
-    return { crystals: 0, shieldBreaks: 0, time: 0, noCrouchTime: 0, distance: 0, powerKinds: [], newAch: [] };
+    return {
+        crystals: 0, shieldBreaks: 0, time: 0, noCrouchTime: 0, distance: 0, powerKinds: [], newAch: [],
+        drones: 0, highClean: 0, crouchUnder: 0, gifts: 0, comets: 0, waves: 0, smashed: 0, empBest: 0,
+        gusts: 0, maxBiome: 0, konami: false, startHigh: 0
+    };
 }
 let run = createRun();
 
@@ -135,6 +181,17 @@ let run = createRun();
 const stats = Object.assign({ games: 0, crystals: 0, distance: 0, bestTime: 0 }, store.getJSON('dinoStats', {}));
 const achSaved = store.getJSON('dinoAch', []);
 const unlockedAch = new Set(Array.isArray(achSaved) ? achSaved : []);
+
+// Zobaczone easter eggi, Top 5 i duch rekordu (zapis w localStorage)
+const eggsSaved = store.getJSON('dinoEggs', []);
+const seenEggs = new Set(Array.isArray(eggsSaved) ? eggsSaved : []);
+let top3 = store.getJSON('dinoTop3', store.getJSON('dinoTop5', []));
+if (!Array.isArray(top3)) top3 = [];
+top3 = top3.slice(0, 3);
+let ghostBest = store.getJSON('dinoGhost', null);
+if (!Array.isArray(ghostBest)) ghostBest = null;
+let ghostScore = ghostBest ? (parseInt(store.get('dinoGhostScore'), 10) || 0) : 0;
+let ghostOn = store.getJSON('dinoGhostOn', true) !== false;
 
 // Monitorowanie wciśniętych klawiszy
 const keys = {
@@ -192,10 +249,13 @@ function getSkinColor() {
 // --- BIOMY ---
 
 const BIOMES = [
-    { from: 0,    name: 'Neonowe Miasto',   top: [15, 17, 21], bottom: [22, 28, 42], ground: [255, 255, 255], stars: 0.5 },
-    { from: 2500, name: 'Pustynia',         top: [40, 22, 14], bottom: [100, 54, 26], ground: [255, 190, 120], stars: 0.35 },
-    { from: 5000, name: 'Kryształowy Las',  top: [8, 28, 24],  bottom: [14, 68, 54],  ground: [120, 255, 210], stars: 0.5 },
-    { from: 8000, name: 'Kosmos',           top: [0, 0, 6],    bottom: [20, 4, 44],   ground: [200, 160, 255], stars: 1 }
+    { from: 0,     name: 'Neonowe Miasto',  hint: '',                          top: [15, 17, 21], bottom: [22, 28, 42],   ground: [255, 255, 255], stars: 0.5 },
+    { from: 2500,  name: 'Pustynia',        hint: 'uwaga na burze piaskowe',   top: [40, 22, 14], bottom: [100, 54, 26],  ground: [255, 190, 120], stars: 0.35, effect: 'sand' },
+    { from: 5000,  name: 'Kryształowy Las', hint: 'kryształy 2x częściej',     top: [8, 28, 24],  bottom: [14, 68, 54],   ground: [120, 255, 210], stars: 0.5,  mods: { crystalInterval: 0.5 } },
+    { from: 8000,  name: 'Kosmos',          hint: 'niska grawitacja',          top: [0, 0, 6],    bottom: [20, 4, 44],    ground: [200, 160, 255], stars: 1,    mods: { gravity: 0.82 } },
+    { from: 12000, name: 'Lodowa Kraina',   hint: 'power-upy trwają dłużej',   top: [10, 24, 44], bottom: [44, 92, 136],  ground: [210, 240, 255], stars: 0.3,  effect: 'snow', mods: { powerMul: 1.5 } },
+    { from: 16000, name: 'Wulkan',          hint: 'uwaga na kule ognia',       top: [30, 6, 4],   bottom: [104, 22, 8],   ground: [255, 120, 60],  stars: 0.2,  effect: 'embers' },
+    { from: 20000, name: 'Neonowy Zmierzch', hint: 'więcej power-upów',        top: [26, 4, 48],  bottom: [128, 22, 112], ground: [255, 80, 200],  stars: 0.6,  mods: { powerInterval: 0.6 } }
 ];
 const BIOME_BLEND = 500; // ile punktów trwa płynne przejście
 
@@ -212,23 +272,35 @@ function getBiomeState(sc) {
         if (sc >= BIOMES[i].from) { idx = i; break; }
     }
     const cur = BIOMES[idx];
+    const base = { idx, name: cur.name, hint: cur.hint || '', mods: cur.mods || {}, effect: cur.effect || null };
     if (idx === 0) {
-        return { idx, name: cur.name, top: cur.top, bottom: cur.bottom, ground: cur.ground, stars: cur.stars };
+        return Object.assign(base, { top: cur.top, bottom: cur.bottom, ground: cur.ground, stars: cur.stars });
     }
     const prev = BIOMES[idx - 1];
     const t = Math.min(1, (sc - cur.from) / BIOME_BLEND);
     const e = t * t * (3 - 2 * t);
-    return {
-        idx,
-        name: cur.name,
+    return Object.assign(base, {
         top: lerpColor(prev.top, cur.top, e),
         bottom: lerpColor(prev.bottom, cur.bottom, e),
         ground: lerpColor(prev.ground, cur.ground, e),
         stars: lerp(prev.stars, cur.stars, e)
-    };
+    });
+}
+
+// Modyfikator rozgrywki z aktualnego biomu (np. grawitacja, czas power-upów)
+function biomeMod(key, def = 1) {
+    const v = currentBiome && currentBiome.mods ? currentBiome.mods[key] : undefined;
+    return v === undefined ? def : v;
 }
 
 let currentBiome = getBiomeState(0);
+let biomeScore = 0;          // wynik, dla którego policzono biom (biom liczymy tylko przy zmianie wyniku)
+let bgGrad = null;           // zbuforowany gradient tła
+let shownScore = -1;         // wynik aktualnie wpisany w DOM
+let shakeX = 0, shakeY = 0, shakeT = 0;
+let frameLimit = Number(store.getJSON('dinoFps', 0)) || 0;   // 0 = tyle klatek, ile ma ekran
+let rafPrev = 0;
+let frameEst = 1000 / 60;    // szacowany czas klatki ekranu (ms)
 let currentBiomeIdx = 0;
 
 // --- OSIĄGNIĘCIA ---
@@ -240,8 +312,24 @@ const ACHIEVEMENTS = [
     { id: 'crystals10', icon: '💎', name: 'Kolekcjoner',    desc: 'Zbierz 10 kryształów w jednej grze.',                test: () => run.crystals >= 10 },
     { id: 'shield3',    icon: '🛡️', name: 'Niezniszczalny', desc: 'Przetrwaj 3 uderzenia dzięki tarczy w jednej grze.', test: () => run.shieldBreaks >= 3 },
     { id: 'noCrouch60', icon: '🦖', name: 'Bez kucania',    desc: 'Biegnij 60 sekund z rzędu bez kucania.',             test: () => run.noCrouchTime >= 60 },
-    { id: 'powers3',    icon: '⚡', name: 'Władca mocy',    desc: 'Zbierz wszystkie 3 rodzaje power-upów w jednej grze.', test: () => run.powerKinds.length >= 3 },
-    { id: 'time180',    icon: '⏱️', name: 'Wytrwały',       desc: 'Przetrwaj 3 minuty w jednej grze.',                  test: () => run.time >= 180 }
+    { id: 'powers3',    icon: '⚡', name: 'Władca mocy',    desc: 'Zbierz 3 różne power-upy w jednej grze.', test: () => run.powerKinds.length >= 3 },
+    { id: 'time180',    icon: '⏱️', name: 'Wytrwały',       desc: 'Przetrwaj 3 minuty w jednej grze.',                  test: () => run.time >= 180 },
+    { id: 'drones15',    icon: '🛸', name: 'Pogromca dronów',  desc: 'Ominij 15 dronów w jednej grze.',                              test: () => run.drones >= 15 },
+    { id: 'crouch5',     icon: '🙇', name: 'Pod radarem',      desc: 'Przejdź w kucaniu pod 5 dronami w jednej grze.',               test: () => run.crouchUnder >= 5 },
+    { id: 'highClean5',  icon: '😎', name: 'Zimna krew',       desc: 'Przebiegnij pod 5 wysokimi dronami bez skoku w jednej grze.',  test: () => run.highClean >= 5 },
+    { id: 'gift',        icon: '🎁', name: 'Listonosz',        desc: 'Złap paczkę zrzuconą przez UFO.',                              test: () => run.gifts >= 1 },
+    { id: 'comet',       icon: '☄️', name: 'Łowca komet',      desc: 'Złap złotą kometę skokiem.',                                   test: () => run.comets >= 1 },
+    { id: 'allEggs',     icon: '🔭', name: 'Obserwator nieba', desc: 'Zobacz wszystkie easter eggi na niebie.',                      test: () => seenEggs.size >= SKY_EVENTS.length },
+    { id: 'wave1',       icon: '🌊', name: 'Fala pokonana',    desc: 'Przetrwaj falę dronów (10 000 pkt).',                          test: () => run.waves >= 1 },
+    { id: 'dash3',       icon: '💥', name: 'Taranowanie',      desc: 'Rozbij 3 przeszkody Dashem w jednej grze.',                    test: () => run.smashed >= 3 },
+    { id: 'emp4',        icon: '📡', name: 'Impuls',           desc: 'Zniszcz 4 przeszkody jednym EMP.',                             test: () => run.empBest >= 4 },
+    { id: 'powers5',     icon: '🔋', name: 'Mistrz mocy',      desc: 'Zbierz 5 różnych power-upów w jednej grze.',                   test: () => run.powerKinds.length >= 5 },
+    { id: 'sandstorm',   icon: '🌪️', name: 'Piaskowy tułacz',  desc: 'Przetrwaj 2 burze piaskowe w jednej grze.',                    test: () => run.gusts >= 2 },
+    { id: 'iceland',     icon: '❄️', name: 'Zimny start',      desc: 'Dotrzyj do Lodowej Krainy.',                                   test: () => run.maxBiome >= 4 },
+    { id: 'volcano',     icon: '🌋', name: 'Ogniomistrz',      desc: 'Dotrzyj do Wulkanu.',                                          test: () => run.maxBiome >= 5 },
+    { id: 'synthwave',   icon: '🌆', name: 'Retrofalowiec',    desc: 'Dotrzyj do Neonowego Zmierzchu.',                              test: () => run.maxBiome >= 6 },
+    { id: 'konami',      icon: '🎮', name: 'Sekretny kod',     desc: 'Wpisz tajny kod z lat 80. (podpowiedź: strzałki oraz B i A).', test: () => run.konami },
+    { id: 'recordBreak', icon: '🏅', name: 'Pogromca rekordu', desc: 'Pobij własny rekord (min. 1000 pkt).',                         test: () => run.startHigh >= 1000 && score > run.startHigh }
 ];
 
 function checkAchievements() {
@@ -342,6 +430,17 @@ function resetProgress() {
 
     unlockedAch.clear();
     removeKey('dinoAch');
+
+    seenEggs.clear();
+    removeKey('dinoEggs');
+    top3 = [];
+    removeKey('dinoTop3');
+    removeKey('dinoTop5');
+    ghostBest = null;
+    ghostScore = 0;
+    removeKey('dinoGhost');
+    removeKey('dinoGhostScore');
+    renderTop3();
 
     // Skórki odblokowuje rekord, więc po wyzerowaniu wraca Klasyczny
     refreshSkinOptions();
@@ -563,14 +662,14 @@ class Dino {
         }
 
         if (!this.isCrouching) {
-            let g = this.gravity;
+            let g = this.gravity * biomeMod('gravity') * (power.float > 0 ? 0.62 : 1);
             if (this.isJumping) {
                 if (down) g *= 2.6;                          // szybkie opadanie
                 else if (this.vy < 0 && !jumpHeld) g *= 1.8; // puszczony klawisz = krótki skok
             }
 
+            this.y += this.vy * dt + 0.5 * g * dt * dt;   // dokładnie dla stałej grawitacji w kroku
             this.vy += g * dt;
-            this.y += this.vy * dt;
 
             const ground = V_HEIGHT - this.height - GROUND_MARGIN;
             if (this.y >= ground) {
@@ -603,7 +702,7 @@ class Dino {
                     -20 + Math.random() * 40, -30 - Math.random() * 30, 0.5, 2, '#ffffff', 0
                 ));
             }
-            if (gameSpeed >= 520 || skin.effect === 'rainbow' || skin.effect === 'diamond') {
+            if (gameSpeed >= 520 || power.dash > 0 || skin.effect === 'rainbow' || skin.effect === 'diamond') {
                 particles.push(new Particle(
                     this.x + 2, this.y + Math.random() * this.height,
                     -gameSpeed * 0.25, 0, 0.35, 4, getSkinColor(), 0
@@ -624,6 +723,16 @@ class Dino {
             ctx.shadowColor = '#00ff64';
             ctx.beginPath();
             ctx.arc(cx, this.y + this.height / 2, this.width * 0.9 * pulse, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        if (power.dash > 0) {
+            ctx.strokeStyle = 'rgba(255, 61, 242, 0.9)';
+            ctx.lineWidth = 3;
+            ctx.shadowBlur = 14;
+            ctx.shadowColor = '#ff3df2';
+            ctx.beginPath();
+            ctx.arc(cx, this.y + this.height / 2, this.width * 0.95, 0, Math.PI * 2);
             ctx.stroke();
         }
 
@@ -667,7 +776,7 @@ class Dino {
 
 class Obstacle {
     // typy: 'ground', 'group', 'drone', 'fastDrone'
-    constructor(type) {
+    constructor(type, laneY = DRONE_LANES.mid) {
         this.type = type;
         this.speedMul = 1;
         this.x = V_WIDTH;
@@ -691,10 +800,22 @@ class Obstacle {
             this.height = Math.max(...this.parts.map(p => p.h));
             this.y = V_HEIGHT - this.height - GROUND_MARGIN;
             this.color = "#ff4d6d";
+        } else if (type === 'fireball') {
+            // Kula ognia leci ukosem z nieba w stronę tułowia Dino (kucnij albo skocz)
+            this.width = 18;
+            this.height = 18;
+            this.x = V_WIDTH - 40;
+            this.y = -20;
+            this.color = '#ff6a00';
+            const travel = Math.max(0.5, (this.x - 60) / gameSpeed);
+            this.vy = (292 - this.y) / travel;
+            this.trailIn = 0;
         } else {
             this.width = 30;
             this.height = 20;
-            this.y = V_HEIGHT - 68;
+            this.y = laneY;
+            this.baseY = laneY;
+            this.lane = laneY === DRONE_LANES.high ? 'high' : laneY === DRONE_LANES.low ? 'low' : 'mid';
             this.color = type === 'fastDrone' ? "#ffe600" : "#00f5ff";
             this.speedMul = type === 'fastDrone' ? 1.35 : 1;
             this.hoverTime = Math.random() * 10;
@@ -707,9 +828,18 @@ class Obstacle {
 
     update(dt) {
         this.x -= gameSpeed * this.speedMul * dt;
+        if (this.type === 'fireball') {
+            this.y += this.vy * dt;
+            this.trailIn -= dt;
+            if (this.trailIn <= 0) {
+                this.trailIn = 0.03;
+                particles.push(new Particle(this.x + 12, this.y + 9, 30 + Math.random() * 40, (Math.random() - 0.5) * 30,
+                    0.35, 3, Math.random() < 0.5 ? '#ffb300' : '#ff4d00', 0));
+            }
+        }
         if (this.isDrone()) {
             this.hoverTime += dt * 5;
-            this.y += Math.sin(this.hoverTime) * 24 * dt; // niezależne od liczby klatek
+            this.y = this.baseY + Math.sin(this.hoverTime) * 4; // lekkie falowanie wokół swojej wysokości
         }
     }
 
@@ -726,6 +856,8 @@ class Obstacle {
             this.parts.forEach(p => {
                 ctx.roundRect(this.x + p.x, V_HEIGHT - GROUND_MARGIN - p.h, p.w, p.h, 4);
             });
+        } else if (this.type === 'fireball') {
+            ctx.arc(this.x + 9, this.y + 9, 9, 0, Math.PI * 2);
         } else {
             ctx.roundRect(this.x, this.y, this.width, this.height, 4);
             ctx.fillRect(this.x - 4, this.y + 6, this.width + 8, 4);
@@ -739,7 +871,10 @@ const PICKUP_TYPES = {
     crystal: { color: '#bd00ff' },
     magnet:  { color: '#00d4ff', label: 'M',  name: 'MAGNES' },
     slow:    { color: '#ffd000', label: 'S',  name: 'SPOWOLNIENIE' },
-    double:  { color: '#ff8c00', label: 'x2', name: 'PUNKTY x2' }
+    double:  { color: '#ff8c00', label: 'x2', name: 'PUNKTY x2' },
+    dash:    { color: '#ff3df2', label: 'D',  name: 'DASH' },
+    emp:     { color: '#4d7cff', label: 'E',  name: 'EMP' },
+    float:   { color: '#8affc1', label: 'L',  name: 'LEKKOŚĆ' }
 };
 
 class PickupItem {
@@ -926,6 +1061,328 @@ class UFO {
     }
 }
 
+// --- EASTER EGGI NA NIEBIE ---
+// Pierwszy (5000 pkt) to zawsze klasyczne UFO, kolejne są losowe i nigdy nie powtarzają się dwa razy z rzędu.
+// Wszystkie rysują się za przeszkodami i nie zabijają - część daje drobny bonus.
+
+UFO.prototype.isDone = function () { return this.x < -60; };
+
+// UFO, które zrzuca paczkę z losowym power-upem (na wysokości osiągalnej zwykłym skokiem)
+class GiftUFO extends UFO {
+    constructor() {
+        super();
+        this.speed = 150;
+        this.dropped = false;
+    }
+
+    update(dt) {
+        super.update(dt);
+        if (!this.dropped && this.x < V_WIDTH * 0.85) {
+            this.dropped = true;
+            const gift = new PickupItem(randomPowerKind());
+            gift.x = this.x - 12;
+            gift.y = V_HEIGHT - 115;
+            gift.fromGift = true;
+            items.push(gift);
+            burst(this.x, this.y + 10, 14, '#ffd000', { speed: 120, gravity: 200, life: 0.5, size: 3 });
+            showToast('🎁 UFO zrzuciło paczkę!', '#ffd000');
+        }
+    }
+
+    draw() {
+        super.draw();
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255, 208, 0, 0.9)';
+        ctx.shadowBlur = 12;
+        ctx.shadowColor = '#ffd000';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(this.x, this.y + 4, 26, 10, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+    }
+}
+
+// Krótki deszcz meteorów
+class MeteorShower {
+    constructor() {
+        this.t = 0;
+        this.dur = 5;
+        this.spawnIn = 0;
+        this.meteors = [];
+    }
+
+    update(dt) {
+        this.t += dt;
+        this.spawnIn -= dt;
+        if (this.t < this.dur && this.spawnIn <= 0) {
+            this.spawnIn = 0.15 + Math.random() * 0.25;
+            this.meteors.push({
+                x: 250 + Math.random() * (V_WIDTH + 100),
+                y: -10,
+                vx: -(250 + Math.random() * 150),
+                vy: 220 + Math.random() * 120,
+                life: 1.2
+            });
+        }
+        this.meteors.forEach(m => { m.x += m.vx * dt; m.y += m.vy * dt; m.life -= dt; });
+        this.meteors = this.meteors.filter(m => m.life > 0 && m.y < V_HEIGHT - 80);
+    }
+
+    draw() {
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 2;
+        ctx.shadowBlur = 8;
+        ctx.shadowColor = '#9fd8ff';
+        this.meteors.forEach(m => {
+            const tx = m.x - m.vx * 0.12;
+            const ty = m.y - m.vy * 0.12;
+            const g = ctx.createLinearGradient(m.x, m.y, tx, ty);
+            g.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+            g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            ctx.strokeStyle = g;
+            ctx.beginPath();
+            ctx.moveTo(m.x, m.y);
+            ctx.lineTo(tx, ty);
+            ctx.stroke();
+        });
+        ctx.restore();
+    }
+
+    isDone() { return this.t >= this.dur && this.meteors.length === 0; }
+}
+
+// Rakieta z płomieniem przelatująca przez niebo
+class Rocket {
+    constructor() {
+        this.x = V_WIDTH + 40;
+        this.y = 45 + Math.random() * 45;
+        this.speed = 300;
+        this.t = 0;
+        this.trailIn = 0;
+    }
+
+    update(dt) {
+        this.x -= this.speed * dt;
+        this.t += dt;
+        this.trailIn -= dt;
+        if (this.trailIn <= 0) {
+            this.trailIn = 0.04;
+            particles.push(new Particle(
+                this.x + 24, this.y + (Math.random() - 0.5) * 5,
+                40 + Math.random() * 40, (Math.random() - 0.5) * 20,
+                0.45, 3, Math.random() < 0.5 ? '#ffb300' : '#ff6b3d', 0
+            ));
+        }
+    }
+
+    draw() {
+        ctx.save();
+        ctx.translate(this.x, this.y + Math.sin(this.t * 4) * 3);
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = '#ff6b6b';
+
+        ctx.fillStyle = '#e8ecf5';
+        ctx.beginPath();
+        ctx.moveTo(-22, 0);
+        ctx.quadraticCurveTo(-10, -8, 14, -7);
+        ctx.lineTo(14, 7);
+        ctx.quadraticCurveTo(-10, 8, -22, 0);
+        ctx.fill();
+
+        ctx.fillStyle = '#ff4d6d';
+        ctx.beginPath();
+        ctx.moveTo(8, -7); ctx.lineTo(18, -14); ctx.lineTo(18, -7);
+        ctx.moveTo(8, 7);  ctx.lineTo(18, 14);  ctx.lineTo(18, 7);
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#00d4ff';
+        ctx.beginPath();
+        ctx.arc(-4, 0, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        const f = 10 + Math.sin(performance.now() / 45) * 2.5;   // migotanie płomienia zależne od czasu, nie od klatek
+        ctx.fillStyle = '#ffb300';
+        ctx.beginPath();
+        ctx.moveTo(14, -4); ctx.lineTo(14 + f, 0); ctx.lineTo(14, 4);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    isDone() { return this.x < -60; }
+}
+
+// Powoli płynący Księżyc
+class Moon {
+    constructor() {
+        this.r = 34;
+        this.x = V_WIDTH + this.r + 20;
+        this.y = 75;
+        this.speed = 70;
+        this.craters = [[-10, -8, 7], [9, 6, 9], [-6, 14, 5], [12, -14, 4]];
+    }
+
+    update(dt) { this.x -= this.speed * dt; }
+
+    draw() {
+        ctx.save();
+        ctx.shadowBlur = 30;
+        ctx.shadowColor = 'rgba(255, 250, 220, 0.6)';
+        ctx.fillStyle = 'rgba(255, 248, 220, 0.9)';
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = 'rgba(170, 160, 130, 0.45)';
+        this.craters.forEach(([dx, dy, cr]) => {
+            ctx.beginPath();
+            ctx.arc(this.x + dx, this.y + dy, cr, 0, Math.PI * 2);
+            ctx.fill();
+        });
+        ctx.restore();
+    }
+
+    isDone() { return this.x < -this.r - 20; }
+}
+
+// Szereg retro kosmitów (ukłon w stronę Space Invaders)
+const INVADER_FRAMES = [
+    ['00100000100', '00010001000', '00111111100', '01101110110', '11111111111', '10111111101', '10100000101', '00011011000'],
+    ['00100000100', '10010001001', '10111111101', '11101110111', '11111111111', '01111111110', '00100000100', '01000000010']
+];
+
+class InvaderRow {
+    constructor() {
+        this.x = V_WIDTH + 20;
+        this.y = 30 + Math.random() * 40;
+        this.speed = 110;
+        this.count = 5;
+        this.gap = 34;
+        this.t = 0;
+    }
+
+    update(dt) {
+        this.x -= this.speed * dt;
+        this.t += dt;
+    }
+
+    draw() {
+        const bmp = INVADER_FRAMES[Math.floor(this.t * 2) % 2];
+        ctx.save();
+        ctx.globalAlpha = 0.85;
+        ctx.fillStyle = '#7dff7d';
+        ctx.shadowBlur = 6;
+        ctx.shadowColor = '#7dff7d';
+        ctx.beginPath();
+        for (let n = 0; n < this.count; n++) {
+            const ox = this.x + n * this.gap;
+            const oy = this.y + Math.sin(this.t * 2 + n) * 3;
+            for (let r = 0; r < bmp.length; r++) {
+                for (let c = 0; c < bmp[r].length; c++) {
+                    if (bmp[r][c] === '1') ctx.rect(ox + c * 2, oy + r * 2, 2, 2);
+                }
+            }
+        }
+        ctx.fill();
+        ctx.restore();
+    }
+
+    isDone() { return this.x + this.count * this.gap < -10; }
+}
+
+// Złota kometa: leci ukosem w dół i mija Dino na wysokości, którą da się złapać skokiem (+500 pkt)
+class Comet {
+    constructor() {
+        this.x = V_WIDTH + 30;
+        this.y = 110;
+        this.r = 9;
+        this.vx = gameSpeed * 0.85;
+        this.done = false;
+        const travel = (this.x - 70) / this.vx;
+        this.vy = (250 - this.y) / travel;
+        this.trailIn = 0;
+    }
+
+    update(dt) {
+        this.x -= this.vx * dt;
+        this.y += this.vy * dt;
+        this.trailIn -= dt;
+        if (this.trailIn <= 0) {
+            this.trailIn = 0.03;
+            particles.push(new Particle(this.x + 6, this.y, 30 + Math.random() * 30, (Math.random() - 0.5) * 30,
+                0.5, 3, '#ffd000', 0));
+        }
+
+        const box = { x: this.x - this.r, y: this.y - this.r, width: this.r * 2, height: this.r * 2 };
+        if (!this.done && !dying && player && checkCollision(player, box)) {
+            this.done = true;
+            score += 500;
+            run.comets++;
+            showToast('☄️ Złota kometa! +500', '#ffd000');
+            burst(this.x, this.y, 18, '#ffd000', { speed: 200, gravity: 150, life: 0.6, size: 3 });
+            vibrate(20);
+            playSound(milestoneSound);
+        }
+    }
+
+    draw() {
+        const len = Math.hypot(this.vx, this.vy) || 1;
+        const tx = this.x + (this.vx / len) * 46;
+        const ty = this.y - (this.vy / len) * 46;
+        ctx.save();
+        const g = ctx.createLinearGradient(this.x, this.y, tx, ty);
+        g.addColorStop(0, 'rgba(255, 220, 80, 0.9)');
+        g.addColorStop(1, 'rgba(255, 220, 80, 0)');
+        ctx.strokeStyle = g;
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(this.x, this.y);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+
+        ctx.shadowBlur = 16;
+        ctx.shadowColor = '#ffd000';
+        ctx.fillStyle = '#fff4b0';
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    isDone() { return this.done || this.x < -60; }
+}
+
+const SKY_EVENTS = [
+    { id: 'ufo',      make: () => new UFO() },
+    { id: 'gift',     make: () => new GiftUFO() },
+    { id: 'meteors',  make: () => new MeteorShower(), toast: ['☄️ Deszcz meteorów!', '#9fd8ff'] },
+    { id: 'rocket',   make: () => new Rocket(),       toast: ['🚀 Rakieta w drodze na Marsa!', '#ffb300'] },
+    { id: 'moon',     make: () => new Moon(),         toast: ['🌕 Pełnia Księżyca', '#fff4c2'] },
+    { id: 'invaders', make: () => new InvaderRow(),   toast: ['👾 Najeźdźcy z kosmosu!', '#7dff7d'] },
+    { id: 'comet',    make: () => new Comet(),        toast: ['☄️ Złota kometa - złap ją skokiem!', '#ffd000'] }
+];
+
+let eggCount = 0;
+let lastEggId = null;
+
+function triggerSkyEvent() {
+    let ev = SKY_EVENTS[0];   // pierwszy easter egg to zawsze klasyczne UFO
+    if (eggCount > 0) {
+        const pool = SKY_EVENTS.filter(e => e.id !== lastEggId);
+        ev = pool[Math.floor(Math.random() * pool.length)];
+    }
+    eggCount++;
+    lastEggId = ev.id;
+    seenEggs.add(ev.id);
+    store.setJSON('dinoEggs', Array.from(seenEggs));
+    skyEvents.push(ev.make());
+    if (ev.toast) showToast(ev.toast[0], ev.toast[1]);
+}
+
 // --- HUD ---
 
 function drawShieldBar() {
@@ -958,7 +1415,7 @@ function drawShieldBar() {
 }
 
 function drawPowerBars() {
-    const defs = ['magnet', 'slow', 'double'];
+    const defs = ['magnet', 'slow', 'double', 'dash', 'float'];
     const x = V_WIDTH - 120;
     let y = 52;
 
@@ -976,7 +1433,7 @@ function drawPowerBars() {
         ctx.shadowBlur = 6;
         ctx.shadowColor = info.color;
         ctx.beginPath();
-        ctx.roundRect(x, y, 100 * (power[k] / POWER_DURATION), 7, 3);
+        ctx.roundRect(x, y, 100 * Math.min(1, power[k] / (powerMax[k] || POWER_DURATION)), 7, 3);
         ctx.fill();
 
         ctx.shadowBlur = 0;
@@ -1035,6 +1492,297 @@ function drawWarnings() {
     });
 }
 
+// --- FALA DRONÓW, EMP, ŚLEDZENIE UNIKÓW ---
+
+function startWave() {
+    wave = { remaining: Math.min(10, 5 + run.waves), nextIn: 1.5 };
+    showToast('⚠️ FALA DRONÓW!', '#ff4d6d');
+}
+
+function updateWave(dt) {
+    if (!wave || dying) return;
+
+    if (wave.remaining > 0) {
+        wave.nextIn -= dt;
+        if (wave.nextIn <= 0) {
+            const laneY = pickDroneLane();
+            warnings.push({ type: 'drone', t: 0, delay: 0.7, laneY, y: laneY, wave: true, color: '#00f5ff' });
+            wave.remaining--;
+            wave.nextIn = Math.max(0.85, 1.1 - run.waves * 0.05);   // równe odstępy w czasie, kolejne fale gęstsze
+        }
+    } else if (!warnings.some(w => w.wave) && !obstacles.some(o => o.wave)) {
+        run.waves++;
+        player.hasShield = true;
+        shieldEnergy = 100;
+        showToast('🛡️ Fala pokonana! Pełna tarcza', '#00ff64');
+        burst(player.x + player.width / 2, player.y + player.height / 2, 22, '#00ff64',
+            { speed: 220, gravity: 100, life: 0.6, size: 3 });
+        playSound(point1000Sound);
+        wave = null;
+        spawnTimer = 0;
+        nextSpawn = 1.6;
+    }
+}
+
+function fireEMP() {
+    const n = obstacles.length;
+    obstacles.forEach(o => {
+        burst(o.x + o.width / 2, o.y + o.height / 2, 14, o.color, { speed: 240, gravity: 300, life: 0.5, size: 3 });
+    });
+    obstacles = [];
+    score += n * 50;
+    run.empBest = Math.max(run.empBest, n);
+    flash = 1;
+    shakeMag = Math.max(shakeMag, 8);
+    vibrate(40);
+    playSound(explosionSound);
+    if (n > 0) showToast(`⚡ EMP: zniszczono ${n}`, '#4d7cff');
+}
+
+// Liczy miniętych dronów i sprawdza, czy gracz kucał / skakał, gdy dron go mijał
+function trackObstacle(obs) {
+    if (obs.passed) return;
+    if (obs.isDrone()) {
+        const near = obs.x < player.x + player.width + 8 && obs.x + obs.width > player.x - 8;
+        if (near) {
+            if (player.isCrouching) obs.crouched = true;
+            if (player.isJumping) obs.jumped = true;
+        }
+    }
+    if (obs.x + obs.width < player.x) {
+        obs.passed = true;
+        if (obs.isDrone()) {
+            run.drones++;
+            if (obs.lane === 'high' && !obs.jumped) run.highClean++;
+            if (obs.lane === 'mid' && obs.crouched) run.crouchUnder++;
+        }
+    }
+}
+
+// --- EFEKTY BIOMÓW (pył, śnieg, iskry, burze piaskowe) ---
+
+function makeAmbient(kind) {
+    const r = Math.random();
+    if (kind === 'snow') {
+        return { kind, x: r * (V_WIDTH + 60), y: -5, vx: -(30 + gameSpeed * 0.1 + Math.random() * 20),
+                 vy: 40 + Math.random() * 40, size: 1.5 + Math.random() * 1.5, life: 9 };
+    }
+    if (kind === 'embers') {
+        return { kind, x: r * V_WIDTH, y: V_HEIGHT - 12, vx: -(20 + gameSpeed * 0.1 + Math.random() * 40),
+                 vy: -(30 + Math.random() * 60), size: 1.5 + Math.random() * 1.5, life: 3 };
+    }
+    if (kind === 'streak') {
+        return { kind, x: V_WIDTH + 10, y: Math.random() * (V_HEIGHT - 25), vx: -(500 + Math.random() * 300),
+                 vy: Math.random() * 30, size: 14 + Math.random() * 18, life: 1.6 };
+    }
+    return { kind: 'dust', x: V_WIDTH + 5, y: V_HEIGHT - 20 - Math.random() * 10, vx: -(gameSpeed * 0.5 + Math.random() * 40),
+             vy: -Math.random() * 6, size: 2, life: 3 };
+}
+
+function updateAmbient(dt) {
+    const fx = currentBiome.effect;
+
+    // Burza piaskowa (tylko Pustynia): ok. 3,5 s co 8-12 s
+    if (fx === 'sand' && !dying) {
+        if (gust) {
+            gust.t += dt;
+            if (gust.t >= gust.dur) {
+                run.gusts++;
+                gust = null;
+                nextGustIn = 8 + Math.random() * 4;
+            }
+        } else {
+            nextGustIn -= dt;
+            if (nextGustIn <= 0) {
+                gust = { t: 0, dur: 3.5 };
+                showToast('🌪️ Burza piaskowa!', '#ffbe78');
+            }
+        }
+    } else if (gust && fx !== 'sand') {
+        gust = null;
+    }
+
+    let rate = 0;
+    let kind = null;
+    if (fx === 'snow') { rate = 18; kind = 'snow'; }
+    else if (fx === 'embers') { rate = 14; kind = 'embers'; }
+    else if (fx === 'sand') { rate = gust ? 60 : 4; kind = gust ? 'streak' : 'dust'; }
+
+    if (kind) {
+        spawnAcc += rate * dt;
+        while (spawnAcc >= 1) {
+            spawnAcc -= 1;
+            if (ambient.length < 90) ambient.push(makeAmbient(kind));
+        }
+    } else {
+        spawnAcc = 0;
+    }
+
+    for (let i = ambient.length - 1; i >= 0; i--) {
+        const a = ambient[i];
+        a.life -= dt;
+        a.x += a.vx * dt;
+        a.y += a.vy * dt;
+        if (a.life <= 0 || a.x < -40 || a.y < -20 || a.y > V_HEIGHT) ambient.splice(i, 1);
+    }
+}
+
+function drawAmbient() {
+    ctx.save();
+    ambient.forEach(a => {
+        if (a.kind === 'snow') {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+            ctx.fillRect(a.x, a.y, a.size, a.size);
+        } else if (a.kind === 'embers') {
+            ctx.fillStyle = `rgba(255, ${120 + Math.round(a.life * 30)}, 40, ${Math.min(1, a.life / 1.5)})`;
+            ctx.fillRect(a.x, a.y, a.size, a.size);
+        } else if (a.kind === 'streak') {
+            ctx.strokeStyle = 'rgba(240, 200, 140, 0.45)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(a.x + a.size, a.y - a.vy * 0.02);
+            ctx.stroke();
+        } else {
+            ctx.fillStyle = 'rgba(240, 200, 140, 0.35)';
+            ctx.fillRect(a.x, a.y, a.size, a.size);
+        }
+    });
+
+    if (gust) {
+        const env = Math.sin(Math.PI * Math.min(1, gust.t / gust.dur));
+        ctx.fillStyle = `rgba(210, 160, 90, ${0.28 * env})`;
+        ctx.fillRect(-20, -20, V_WIDTH + 40, V_HEIGHT + 40);
+    }
+
+    if (flash > 0) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.7, flash * 0.7)})`;
+        ctx.fillRect(-20, -20, V_WIDTH + 40, V_HEIGHT + 40);
+    }
+    ctx.restore();
+}
+
+// Retro słońce w Neonowym Zmierzchu
+function drawSynthSun() {
+    const cx = V_WIDTH * 0.72;
+    const cy = V_HEIGHT - 95;
+    const r = 70;
+    ctx.save();
+    const g = ctx.createLinearGradient(0, cy - r, 0, cy + r);
+    g.addColorStop(0, 'rgba(255, 230, 80, 0.4)');
+    g.addColorStop(1, 'rgba(255, 60, 160, 0.4)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = rgb(currentBiome.bottom);
+    for (let i = 0; i < 5; i++) {
+        ctx.fillRect(cx - r, cy + 8 + i * 13, r * 2, 3 + i);
+    }
+    ctx.restore();
+}
+
+// --- DUCH REKORDU ---
+
+// Duch jest rysowany z gotowych bitmap (poświata i napis są wyrenderowane raz), a jego pozycję
+// interpolujemy między próbkami nagrania - dzięki temu płynnie porusza się na 60 / 144 / 300 Hz.
+let ghostSprites = null;
+let ghostSpriteScale = 0;
+
+function buildGhostSprites() {
+    ghostSpriteScale = scale;
+    const pad = 6, label = 12;
+    const make = (h, r) => {
+        const w = player.width + pad * 2;
+        const ht = h + pad * 2 + label;
+        const c = document.createElement('canvas');
+        c.width = Math.ceil(w * scale);
+        c.height = Math.ceil(ht * scale);
+        const g = c.getContext('2d');
+        g.scale(scale, scale);
+        g.fillStyle = 'rgba(159, 216, 255, 0.2)';              // poświata
+        g.beginPath();
+        g.roundRect(pad - 3, pad + label - 3, player.width + 6, h + 6, r + 3);
+        g.fill();
+        g.fillStyle = 'rgba(159, 216, 255, 0.95)';             // ciało
+        g.beginPath();
+        g.roundRect(pad, pad + label, player.width, h, r);
+        g.fill();
+        g.fillStyle = 'rgba(255, 255, 255, 0.95)';             // podpis
+        g.font = '9px sans-serif';
+        g.textAlign = 'center';
+        g.fillText('DUCH', pad + player.width / 2, pad + label - 5);
+        return { c, w, h: ht, pad, label };
+    };
+    ghostSprites = { stand: make(player.normalHeight, 8), crouch: make(player.crouchHeight, 4) };
+}
+
+function drawGhost() {
+    if (!ghostOn || !ghostBest || !player || dying || gameOver) return;
+    const f = run.time * GHOST_HZ;
+    const i = Math.floor(f);
+    if (i >= ghostBest.length) return;
+
+    if (!ghostSprites || ghostSpriteScale !== scale) buildGhostSprites();
+
+    const a = ghostBest[i];
+    const b = ghostBest[Math.min(i + 1, ghostBest.length - 1)];
+    const ya = Math.floor(a / 2);
+    const y = ya + (Math.floor(b / 2) - ya) * (f - i);
+    const sp = a % 2 === 1 ? ghostSprites.crouch : ghostSprites.stand;
+
+    const prevAlpha = ctx.globalAlpha;
+    ctx.globalAlpha = 0.45;
+    ctx.drawImage(sp.c, player.x - 54 - sp.pad, y - sp.pad - sp.label, sp.w, sp.h);
+    ctx.globalAlpha = prevAlpha;
+}
+
+// --- TOP 3 WYNIKÓW (jedna kompaktowa linia w sekcji Osiągnięcia) ---
+
+function renderTop3() {
+    const el = document.getElementById('top3Line');
+    if (!el) return;
+    if (!top3.length) {
+        el.textContent = 'Najlepsze wyniki: zagraj, aby zapisać pierwszy.';
+        return;
+    }
+    const medals = ['🥇', '🥈', '🥉'];
+    el.textContent = 'Najlepsze wyniki: ' +
+        top3.map((e, i) => `${medals[i]} ${Number(e.score).toLocaleString('pl-PL')}`).join('  •  ');
+}
+
+// --- UKRYTY KOD ---
+
+const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'KeyB', 'KeyA'];
+
+function handleKonami(e) {
+    if (e.repeat) return;
+    konamiBuf.push(e.code);
+    if (konamiBuf.length > KONAMI.length) konamiBuf.shift();
+    if (konamiBuf.length === KONAMI.length && konamiBuf.every((c, i) => c === KONAMI[i])) {
+        konamiBuf = [];
+        const inRun = Boolean(player) && !gameOver && !dying;
+        if (inRun) {
+            if (!run.konami) giveKonami();
+        } else {
+            konamiArmed = true;      // bonus dostaniesz na starcie następnej gry
+            playSound(point1000Sound);
+        }
+    }
+}
+
+function giveKonami() {
+    run.konami = true;
+    player.hasShield = true;
+    shieldEnergy = 100;
+    flash = 0.6;
+    showToast('🎮 KONAMI! Pełna tarcza', '#7dff7d');
+    burst(player.x + player.width / 2, player.y + player.height / 2, 24, '#7dff7d',
+        { speed: 240, gravity: 100, life: 0.7, size: 3 });
+    playSound(point1000Sound);
+}
+
 // --- SILNIK ROZGRYWKI ---
 
 function initGame() {
@@ -1045,7 +1793,19 @@ function initGame() {
     particles = [];
     toasts = [];
     warnings = [];
-    activeUfo = null;
+    ambient = [];
+    gust = null;
+    nextGustIn = 8;
+    spawnAcc = 0;
+    wave = null;
+    nextWaveScore = WAVE_INTERVAL;
+    flash = 0;
+    ghostRec = [];
+    ghostSampleT = 0;
+    skyEvents = [];
+    eggCount = 0;
+    lastEggId = null;
+    lastDroneLane = null;
     run = createRun();
 
     score = 0;
@@ -1064,21 +1824,21 @@ function initGame() {
     nextPowerAt = 10 + Math.random() * 6;
     scoreTimer = 0;
     nextSpeedMilestone = 1000;
-    nextUfoScore = 5000;
+    nextUfoScore = EGG_INTERVAL;
     groundOffset = 0;
     shakeMag = 0;
     jumpBuffer = 0;
-    power.magnet = power.slow = power.double = 0;
+    Object.keys(power).forEach(k => { power[k] = 0; });
 
     currentBiome = getBiomeState(0);
     currentBiomeIdx = 0;
+    biomeScore = 0;
+    bgGrad = null;
+    shownScore = 0;
 
     scoreEl.textContent = score;
     if (pauseMenu) pauseMenu.classList.add('hidden');
-    if (pauseBtn) {
-        pauseBtn.textContent = '⏸';
-        pauseBtn.classList.remove('is-paused');
-    }
+    updatePauseBtn();
 
     clouds = [
         new Cloud(V_WIDTH / 3),
@@ -1091,6 +1851,12 @@ function initGame() {
         let initialStar = new Star();
         initialStar.x = Math.random() * V_WIDTH;
         stars.push(initialStar);
+    }
+
+    run.startHigh = highScore;
+    if (konamiArmed) {
+        konamiArmed = false;
+        giveKonami();
     }
 
     bgMusic.currentTime = 0;
@@ -1114,23 +1880,37 @@ function obstacleBox(o) {
 
 function pickObstacleType() {
     const r = Math.random();
+    if (currentBiome.idx >= 5 && r < 0.2) return 'fireball';
     if (score >= 3000 && r < 0.12) return 'fastDrone';
     if (score >= 300 && r < 0.30) return 'drone';
     if (score >= 800 && r < 0.55) return 'group';
     return 'ground';
 }
 
+// Losuje wysokość drona; ta sama wysokość dwa razy z rzędu zdarza się rzadziej
+function pickDroneLane() {
+    const names = Object.keys(DRONE_LANES);
+    let pool = names;
+    if (lastDroneLane && Math.random() < 0.7) pool = names.filter(n => n !== lastDroneLane);
+    lastDroneLane = pool[Math.floor(Math.random() * pool.length)];
+    return DRONE_LANES[lastDroneLane];
+}
+
 function spawnObstacle() {
     const type = pickObstacleType();
     if (type === 'drone' || type === 'fastDrone') {
-        // Ostrzeżenie przed dronem, potem właściwe pojawienie się
+        // Ostrzeżenie przed dronem (na jego wysokości), potem właściwe pojawienie się
+        const laneY = pickDroneLane();
         warnings.push({
             type,
             t: 0,
             delay: 0.7,
-            y: V_HEIGHT - 68,
+            laneY,
+            y: laneY,
             color: type === 'fastDrone' ? '#ffe600' : '#00f5ff'
         });
+    } else if (type === 'fireball') {
+        warnings.push({ type, t: 0, delay: 0.7, laneY: 36, y: 36, color: '#ff6a00' });
     } else {
         obstacles.push(new Obstacle(type));
     }
@@ -1141,12 +1921,13 @@ function computeSpawnInterval() {
 }
 
 function randomPowerKind() {
-    const kinds = ['magnet', 'slow', 'double'];
+    const kinds = ['magnet', 'slow', 'double', 'dash', 'emp', 'float'];
     return kinds[Math.floor(Math.random() * kinds.length)];
 }
 
 function startDying() {
     dying = true;
+    updatePauseBtn();
     deathTimer = 0;
     shakeMag = 14;
     burst(player.x + player.width / 2, player.y + player.height / 2, 40, getSkinColor(),
@@ -1168,25 +1949,38 @@ function update(realDt) {
         if (player.isCrouching) run.noCrouchTime = 0;
         else run.noCrouchTime += realDt;
         run.distance += (gameSpeed * dt) / 50;
+
+        // Nagrywanie biegu dla ducha rekordu
+        ghostSampleT += realDt;
+        while (ghostSampleT >= 1 / GHOST_HZ) {
+            ghostSampleT -= 1 / GHOST_HZ;
+            if (ghostRec.length < GHOST_MAX) ghostRec.push(Math.round(player.y) * 2 + (player.isCrouching ? 1 : 0));
+        }
     }
 
     jumpBuffer = Math.max(0, jumpBuffer - realDt);
+    flash = Math.max(0, flash - 2.5 * realDt);
     shakeMag = Math.max(0, shakeMag - 45 * realDt);
     groundOffset += gameSpeed * dt;
 
     // Biom
-    currentBiome = getBiomeState(score);
+    if (score !== biomeScore) {
+        biomeScore = score;
+        currentBiome = getBiomeState(score);
+        bgGrad = null;
+    }
     if (currentBiome.idx !== currentBiomeIdx) {
         currentBiomeIdx = currentBiome.idx;
-        showToast(`🌍 ${currentBiome.name}`, '#ffffff');
+        run.maxBiome = Math.max(run.maxBiome, currentBiome.idx);
+        showToast(`🌍 ${currentBiome.name}${currentBiome.hint ? ' - ' + currentBiome.hint : ''}`, '#ffffff');
     }
+
+    updateAmbient(dt);
 
     // Tło
     stars.forEach(star => star.update(dt));
-    if (activeUfo) {
-        activeUfo.update(dt);
-        if (activeUfo.x < -60) activeUfo = null;
-    }
+    skyEvents.forEach(ev => ev.update(dt));
+    skyEvents = skyEvents.filter(ev => !ev.isDone());
     clouds.forEach(cloud => cloud.update(dt));
 
     if (!dying) player.update(dt);
@@ -1197,7 +1991,7 @@ function update(realDt) {
         if (itemSpawnTimer > nextItemAt) {
             items.push(new PickupItem('crystal'));
             itemSpawnTimer = 0;
-            nextItemAt = 4 + Math.random() * 2;
+            nextItemAt = (4 + Math.random() * 2) * biomeMod('crystalInterval');
         }
     }
 
@@ -1207,7 +2001,7 @@ function update(realDt) {
         if (powerSpawnTimer > nextPowerAt) {
             items.push(new PickupItem(randomPowerKind()));
             powerSpawnTimer = 0;
-            nextPowerAt = 10 + Math.random() * 6;
+            nextPowerAt = (10 + Math.random() * 6) * biomeMod('powerInterval');
         }
     }
 
@@ -1237,10 +2031,17 @@ function update(realDt) {
                 }
                 run.crystals++;
             } else {
-                power[it.kind] = POWER_DURATION;
                 if (!run.powerKinds.includes(it.kind)) run.powerKinds.push(it.kind);
                 showToast(info.name, info.color);
+                if (it.kind === 'emp') {
+                    fireEMP();
+                } else {
+                    const dur = POWER_DEFS[it.kind] * biomeMod('powerMul');
+                    power[it.kind] = dur;
+                    powerMax[it.kind] = dur;
+                }
             }
+            if (it.fromGift) run.gifts++;
 
             burst(it.x + it.width / 2, it.y + it.height / 2, 10, info.color,
                 { speed: 140, gravity: 100, life: 0.4, size: 3 });
@@ -1258,13 +2059,19 @@ function update(realDt) {
         const w = warnings[i];
         w.t += dt;
         if (w.t >= w.delay) {
-            if (!dying) obstacles.push(new Obstacle(w.type));
+            if (!dying) {
+                const o = new Obstacle(w.type, w.laneY);
+                if (w.wave) o.wave = true;
+                obstacles.push(o);
+            }
             warnings.splice(i, 1);
         }
     }
 
+    updateWave(dt);
+
     // Przeszkody
-    if (!dying) {
+    if (!dying && !wave) {
         spawnTimer += dt;
         if (spawnTimer > nextSpawn) {
             spawnObstacle();
@@ -1276,8 +2083,21 @@ function update(realDt) {
     for (let i = obstacles.length - 1; i >= 0; i--) {
         const obs = obstacles[i];
         obs.update(dt);
+        if (!dying) trackObstacle(obs);
 
         if (!dying && checkCollision(playerBox(player), obstacleBox(obs))) {
+            if (power.dash > 0) {
+                // Dash: niewrażliwość + rozbijanie przeszkód
+                burst(obs.x + obs.width / 2, obs.y + obs.height / 2, 20, obs.color,
+                    { speed: 260, gravity: 400, life: 0.5, size: 4 });
+                shakeMag = Math.max(shakeMag, 5);
+                score += 50;
+                run.smashed++;
+                vibrate(20);
+                playSound(explosionSound);
+                obstacles.splice(i, 1);
+                continue;
+            }
             if (player.hasShield) {
                 player.hasShield = false;
                 shieldEnergy = 0;
@@ -1317,7 +2137,10 @@ function update(realDt) {
             scoreTimer -= 0.05;
             score += 5 * mult;
         }
-        scoreEl.textContent = score;
+        if (score !== shownScore) {
+            shownScore = score;
+            scoreEl.textContent = score;
+        }
 
         let milestoneHit = false;
         while (score >= nextSpeedMilestone) {
@@ -1328,8 +2151,13 @@ function update(realDt) {
         if (milestoneHit) playSound(point1000Sound);
 
         if (score >= nextUfoScore) {
-            nextUfoScore += 5000;
-            activeUfo = new UFO();
+            nextUfoScore += EGG_INTERVAL;
+            triggerSkyEvent();
+        }
+
+        if (score >= nextWaveScore) {
+            nextWaveScore += WAVE_INTERVAL;
+            if (!wave) startWave();
         }
 
         checkAchievements();
@@ -1349,19 +2177,28 @@ function render() {
     ctx.scale(scale, scale);
 
     if (shakeMag > 0) {
-        ctx.translate((Math.random() - 0.5) * shakeMag, (Math.random() - 0.5) * shakeMag);
+        const now = performance.now();
+        if (now - shakeT > 16) {
+            shakeT = now;
+            shakeX = (Math.random() - 0.5) * shakeMag;
+            shakeY = (Math.random() - 0.5) * shakeMag;
+        }
+        ctx.translate(shakeX, shakeY);
     }
 
     // Tło (gradient danego biomu)
     const b = currentBiome;
-    const grad = ctx.createLinearGradient(0, 0, 0, V_HEIGHT);
-    grad.addColorStop(0, rgb(b.top));
-    grad.addColorStop(1, rgb(b.bottom));
-    ctx.fillStyle = grad;
+    if (!bgGrad) {
+        bgGrad = ctx.createLinearGradient(0, 0, 0, V_HEIGHT);
+        bgGrad.addColorStop(0, rgb(b.top));
+        bgGrad.addColorStop(1, rgb(b.bottom));
+    }
+    ctx.fillStyle = bgGrad;
     ctx.fillRect(-20, -20, V_WIDTH + 40, V_HEIGHT + 40);
 
     stars.forEach(star => star.draw());
-    if (activeUfo) activeUfo.draw();
+    if (currentBiome.idx >= 6) drawSynthSun();
+    skyEvents.forEach(ev => ev.draw());
     clouds.forEach(cloud => cloud.draw());
 
     // Podłoże + przesuwające się kreski dla poczucia prędkości
@@ -1383,12 +2220,14 @@ function render() {
     obstacles.forEach(obs => obs.draw());
     drawWarnings();
 
+    drawGhost();
     if (player && !dying && !gameOver) player.draw();
 
     ctx.save();
     particles.forEach(p => p.draw());
     ctx.restore();
 
+    drawAmbient();
     drawShieldBar();
     drawPowerBars();
     drawToasts();
@@ -1400,12 +2239,29 @@ function animate(timestamp) {
     rafId = null;
     if (gameOver || paused) return;
     if (!lastTime) lastTime = timestamp;
+
+    // Szacunek czasu klatki ekranu (60 / 144 / 300 Hz...) - potrzebny do limitu FPS
+    const raw = timestamp - rafPrev;
+    rafPrev = timestamp;
+    if (raw > 1 && raw < 50) frameEst = frameEst * 0.9 + raw * 0.1;
+
+    // Opcjonalny limit klatek: pomijamy klatki ekranu, aż minie odpowiedni czas
+    if (frameLimit > 0 && timestamp - lastTime < 1000 / frameLimit - frameEst * 0.5) {
+        rafId = requestAnimationFrame(animate);
+        return;
+    }
+
     let dt = (timestamp - lastTime) / 1000;
     lastTime = timestamp;
-
     if (dt > 0.1) dt = 0.1;
 
-    update(dt);
+    // Symulacja w równych krokach <= MAX_STEP: ta sama fizyka i kolizje na każdym ekranie,
+    // a przy lagu (np. telefon) szybkie obiekty nie "przeskakują" przez Dino
+    if (dt > 0) {
+        const steps = Math.max(1, Math.ceil(dt / MAX_STEP - 1e-6));
+        const step = dt / steps;
+        for (let i = 0; i < steps && !gameOver; i++) update(step);
+    }
     render();
 
     if (!gameOver) rafId = requestAnimationFrame(animate);
@@ -1414,7 +2270,19 @@ function animate(timestamp) {
 function startLoop() {
     if (rafId) cancelAnimationFrame(rafId);
     lastTime = performance.now();
+    rafPrev = lastTime;
     rafId = requestAnimationFrame(animate);
+}
+
+// Przycisk pauzy: aktywny tylko w trakcie biegu (nie przed startem, w czasie animacji śmierci ani po Game Over),
+// tak samo jak w pozostałych grach. Ikonę (pauza / wznów) rysuje CSS po klasie .is-paused.
+function updatePauseBtn() {
+    if (!pauseBtn) return;
+    pauseBtn.disabled = !player || gameOver || dying;
+    pauseBtn.textContent = paused ? '▶' : '⏸';
+    pauseBtn.classList.toggle('is-paused', paused);
+    pauseBtn.title = paused ? 'Wznów (P)' : 'Pauza (P)';
+    pauseBtn.setAttribute('aria-label', paused ? 'Wznów grę' : 'Pauza');
 }
 
 function setPaused(value) {
@@ -1432,15 +2300,13 @@ function setPaused(value) {
     }
 
     if (pauseMenu) pauseMenu.classList.toggle('hidden', !paused);
-    if (pauseBtn) {
-        pauseBtn.textContent = paused ? '▶' : '⏸';
-        pauseBtn.classList.toggle('is-paused', paused);
-    }
+    updatePauseBtn();
 }
 
 function endGame() {
     gameOver = true;
     dying = false;
+    updatePauseBtn();
     bgMusic.pause();
     playSound(gameOverSound);
 
@@ -1450,6 +2316,29 @@ function endGame() {
         highScore = score;
         store.set("highScore", highScore);
         highScoreEl.textContent = highScore;
+    }
+
+    if (score > 0) {
+        top3.push({ score, date: Date.now() });
+        top3.sort((a, b) => b.score - a.score);
+        top3 = top3.slice(0, 3);
+        store.setJSON('dinoTop3', top3);
+        renderTop3();
+    }
+
+    // Duch = nagranie najlepszego biegu. Powstaje od pierwszej ukończonej gry po aktualizacji
+    // (nawet jeśli rekord pochodzi sprzed niej) i jest podmieniany, gdy pobijesz jego wynik.
+    if (score > ghostScore && ghostRec.length >= GHOST_HZ) {
+        ghostBest = ghostRec.slice();
+        ghostScore = score;
+        // Zapis odkładamy na chwilę, żeby nie robić zacięcia w momencie Game Over
+        const toSave = ghostBest, scoreToSave = ghostScore;
+        setTimeout(() => {
+            try {
+                store.setJSON('dinoGhost', toSave);
+                store.set('dinoGhostScore', scoreToSave);
+            } catch (e) { /* brak zapisu */ }
+        }, 500);
     }
 
     // Skórki odblokowane w tym biegu
@@ -1514,9 +2403,32 @@ window.addEventListener("load", () => {
     });
     resizeCanvas();
     redrawIdle();
+    updatePauseBtn();
     refreshSkinOptions();
     syncAchievementsWithHighScore();
     renderAchievements();
+    renderTop3();
+
+    const fpsSelect = document.getElementById('fpsSelect');
+    if (fpsSelect) {
+        fpsSelect.value = String(frameLimit);
+        fpsSelect.addEventListener('change', () => {
+            frameLimit = Number(fpsSelect.value) || 0;
+            store.setJSON('dinoFps', frameLimit);
+            fpsSelect.blur();   // klawisze gry nie mogą zmieniać wyboru
+        });
+    }
+
+    const ghostToggle = document.getElementById('ghostToggle');
+    if (ghostToggle) {
+        ghostToggle.checked = ghostOn;
+        ghostToggle.addEventListener('change', () => {
+            ghostOn = ghostToggle.checked;
+            store.setJSON('dinoGhostOn', ghostOn);
+            ghostToggle.blur(); // spacja nie może przełączać pola w trakcie gry
+            redrawIdle();
+        });
+    }
 
     if (fullscreenBtn) {
         fullscreenBtn.addEventListener('click', () => {
@@ -1575,6 +2487,8 @@ window.addEventListener("load", () => {
         }
         // Nie przechwytuj klawiszy w polach formularza (suwaki głośności używają strzałek)
         if (e.target.closest && e.target.closest('input, select, textarea')) return;
+
+        handleKonami(e);
 
         if (e.code === "KeyP") {
             if (!e.repeat && player && !gameOver) setPaused(!paused);

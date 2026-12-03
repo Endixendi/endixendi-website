@@ -40,7 +40,7 @@
 
                 <div class="board-container">
                     <button id="fullscreenBtn" class="fullscreen-btn" title="Pełny ekran" aria-label="Pełny ekran">⛶</button>
-                    <button id="pauseBtn" class="fullscreen-btn pause-btn" title="Pauza (P)" aria-label="Pauza">⏸</button>
+                    <button id="pauseBtn" class="fullscreen-btn pause-btn" title="Pauza (P)" aria-label="Pauza" disabled>⏸</button>
                     <canvas id="gameCanvas"></canvas>
 
                     <div class="overlay" id="menu">
@@ -85,12 +85,28 @@
 							<li><strong>Spacja / W / ↑</strong> – Skok (przytrzymaj = wyższy skok)</li>
 							<li><strong>S / ↓</strong> – Kucanie pod dronami (w powietrzu: szybkie opadanie)</li>
 							<li><strong>P</strong> – Pauza (gra pauzuje się też po zmianie karty)</li>
-							<li><strong>Power-upy</strong> – <strong>M</strong> magnes, <strong>S</strong> spowolnienie czasu, <strong>x2</strong> podwójne punkty. Fioletowe kryształy ładują tarczę.</li>
+							<li><strong>Power-upy</strong> – <strong>M</strong> magnes, <strong>S</strong> spowolnienie czasu, <strong>x2</strong> podwójne punkty, <strong>D</strong> dash (niewrażliwość i rozbijanie przeszkód), <strong>E</strong> EMP (niszczy wszystkie przeszkody na ekranie), <strong>L</strong> lekkość (niższa grawitacja). Fioletowe kryształy ładują tarczę.</li>
 							<li><strong>Punkty</strong> – Naliczane automatycznie w miarę biegu. Gra przyspiesza wraz z Twoim postępem!</li>
+						<li><strong>Drony</strong> – Latają na trzech wysokościach: <em>wysoko</em> – nic nie rób (skok to zderzenie), <em>środek</em> – kucnij lub skocz, <em>nisko</em> – skocz.</li>
+						<li><strong>Fala dronów</strong> – Co 10 000 pkt nadlatuje seria dronów. Przetrwaj ją, a dostaniesz pełną tarczę.</li>
+						<li><strong>Biomy</strong> – Siedem światów, każdy z własną zasadą: burze piaskowe, niska grawitacja, dłuższe power-upy, kule ognia i więcej.</li>
+						<li><strong>Złota kometa</strong> – Czasem przeleci po niebie. Złap ją skokiem po bonus punktów. Na niebie dzieje się też więcej niespodzianek…</li>
 						</ul>
 					</div>
 
 					<div class="audio-settings mt-16">
+						<div class="volume-control ghost-control">
+							<label for="ghostToggle"><input id="ghostToggle" type="checkbox" checked> Duch rekordu (półprzezroczyste Dino z najlepszego biegu, widać go od drugiej gry)</label>
+						</div>
+						<div class="volume-control fps-control">
+							<label for="fpsSelect">Limit klatek (FPS)</label>
+							<select id="fpsSelect">
+								<option value="0">Auto (zgodnie z ekranem)</option>
+								<option value="60">60</option>
+								<option value="120">120</option>
+								<option value="144">144</option>
+							</select>
+						</div>
 						<div class="volume-control skin-control">
 							<label for="skinSelect">Skórka Dino</label>
 							<select id="skinSelect"></select>
@@ -112,6 +128,7 @@
 			<h3>Osiągnięcia</h3>
 			<p class="muted" id="achievementsProgress"></p>
 			<p class="muted" id="achievementsStats"></p>
+			<p class="muted" id="top3Line"></p>
 			<ul id="achievementsList" class="achievements-list"></ul>
 			<div class="achievements-actions">
 				<button type="button" id="resetProgressBtn" class="ghost">Wyzeruj rekord i osiągnięcia</button>

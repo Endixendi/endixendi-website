@@ -21,6 +21,7 @@ const hctx = hcv ? hcv.getContext('2d') : null;
 // Elementy UI
 const tetrisContainer = document.getElementById('tetrisContainer');
 const fullscreenBtn = document.getElementById('tetrisFullscreenBtn');
+const pauseBtn = document.getElementById('tetrisPauseBtn');
 const scoreEl = document.getElementById('score');
 const linesEl = document.getElementById('lines');
 const levelEl = document.getElementById('level');
@@ -1300,6 +1301,7 @@ function gameStart() {
     drawHoldBox();
     refreshBestDisplay(mode);
     running = true;
+    updatePauseBtn();
     playerReset();
     updateStats();
     updateTime();
@@ -1357,6 +1359,7 @@ function gameEnd(reason = 'topout') {
     running = false;
     gameOver = true;
     clearing = null;
+    updatePauseBtn();
 
     if (animationFrameId) {
         cancelAnimationFrame(animationFrameId);
@@ -1399,13 +1402,23 @@ function gameEnd(reason = 'topout') {
     draw();
 }
 
+// Przycisk pauzy: aktywny tylko w trakcie gry; ikonę (pauza / wznów) rysuje CSS po klasie .is-paused
+function updatePauseBtn() {
+    if (!pauseBtn) return;
+    pauseBtn.disabled = !running || gameOver;
+    pauseBtn.textContent = paused ? '▶' : '⏸';
+    pauseBtn.classList.toggle('is-paused', paused);
+    pauseBtn.title = paused ? 'Wznów (P)' : 'Pauza (P)';
+    pauseBtn.setAttribute('aria-label', paused ? 'Wznów grę' : 'Pauza');
+}
+
 function togglePause() {
     if (!running || gameOver) return;
     paused = !paused;
     resetInputs();
 
     if (menuTitle) menuTitle.textContent = paused ? 'Pauza' : 'Tetris';
-    if (menuInstruction) menuInstruction.textContent = paused ? 'P – wznów • R – od nowa' : '↵ lub Enter – rozpocznij';
+    if (menuInstruction) menuInstruction.textContent = paused ? 'P lub dotknięcie – wznów • R – od nowa' : '↵ lub Enter – rozpocznij';
     if (menuExtra && paused) menuExtra.textContent = `${MODES[mode].name}`;
 
     if (tetrisMenu) {
@@ -1422,6 +1435,8 @@ function togglePause() {
         lastTime = performance.now();
         animationFrameId = requestAnimationFrame(update);
     }
+
+    updatePauseBtn();
 }
 
 function restartFromPause() {
@@ -1436,6 +1451,13 @@ if (fullscreenBtn) {
     fullscreenBtn.addEventListener('click', () => {
         toggleFullscreen();
         fullscreenBtn.blur();
+    });
+}
+
+if (pauseBtn) {
+    pauseBtn.addEventListener('click', () => {
+        togglePause();
+        pauseBtn.blur(); // Spacja/Enter w grze nie mogą ponownie "klikać" przycisku
     });
 }
 
@@ -1736,6 +1758,7 @@ window.addEventListener('load', () => {
     }
 
     if (menuTitle) menuTitle.textContent = 'Tetris';
+    updatePauseBtn();
     if (tetrisMenu) {
         tetrisMenu.classList.remove('hidden');
         tetrisMenu.classList.remove('game-over-border');

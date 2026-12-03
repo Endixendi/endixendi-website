@@ -7,8 +7,8 @@
 .fullscreen-btn {
     position: absolute;
     z-index: 25;
-    width: 34px;
-    height: 34px;
+    width: 30px;
+    height: 30px;
     border-radius: 8px;
     border: 1px solid var(--accent);
     background: rgba(15, 17, 21, 0.78);
@@ -24,10 +24,13 @@
     transition: transform 0.15s ease, background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
 
-.fullscreen-btn:hover {
-    background: var(--accent);
-    color: var(--on-accent);
-    transform: scale(1.05);
+/* Hover tylko dla myszy: na ekranie dotykowym stan :hover zostawał po stuknięciu (przycisk cały w kolorze akcentu) */
+@media (hover: hover) {
+    .fullscreen-btn:hover {
+        background: var(--accent);
+        color: var(--on-accent);
+        transform: scale(1.05);
+    }
 }
 
 .fullscreen-btn:active {
@@ -45,20 +48,26 @@
 .pause-btn::before {
     content: "";
     display: block;
-    width: 12px;
-    height: 14px;
-    background: linear-gradient(to right, currentColor 0 4px, transparent 4px 8px, currentColor 8px 12px);
+    /* Ikona skaluje się razem z przyciskiem (ok. połowa jego wysokości); min-* to zabezpieczenie */
+    height: 48%;
+    aspect-ratio: 1;
+    min-width: 14px;
+    min-height: 14px;
+    background: linear-gradient(to right, currentColor 0 32%, transparent 32% 68%, currentColor 68% 100%);
+}
+
+/* Pauza niedostępna (przed startem, po Game Over): wyszarzony we wszystkich grach tak samo */
+.pause-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+    pointer-events: none;
 }
 
 /* Trójkąt "wznów" (margin-left koryguje optyczny środek trójkąta) */
 .pause-btn.is-paused::before {
-    width: 0;
-    height: 0;
-    margin-left: 2px;
-    background: none;
-    border-style: solid;
-    border-width: 7px 0 7px 11px;
-    border-color: transparent transparent transparent currentColor;
+    margin-left: 6%;
+    background: currentColor;
+    clip-path: polygon(10% 0, 100% 50%, 10% 100%);
 }
 
 /* ==========================================================================

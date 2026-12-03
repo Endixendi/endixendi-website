@@ -84,6 +84,18 @@
     z-index: 105;
 }
 
+/* Przycisk pauzy: lewy górny róg planszy (pełny ekran jest po prawej); ikonę rysuje games.css */
+.pause-btn {
+    left: 10px;
+    right: auto;
+}
+
+.pause-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+    pointer-events: none;
+}
+
 /* ==========================================================================
    OKNO POPUP (START / PAUZA / GAME OVER) - IDEALNY ŚRODEK
    ========================================================================== */
@@ -384,8 +396,8 @@
 
     .tetris-container.is-fullscreen .preview-box canvas,
     .tetris-container:fullscreen .preview-box canvas {
-        width: 34px;
-        height: 34px;
+        width: 30px;
+        height: 30px;
         margin: 0;
     }
 

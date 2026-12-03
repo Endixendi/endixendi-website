@@ -32,6 +32,7 @@
     background: linear-gradient(to right, var(--accent), var(--accent-2), var(--accent));
     padding: 2px;
     box-sizing: border-box;
+    isolation: isolate;
     transition: background var(--transition);
 }
 
@@ -48,8 +49,6 @@
     top: 12px;
     left: 12px;
     z-index: 20;
-    width: 38px;
-    height: 38px;
     font-size: 1.2rem;
 }
 
@@ -62,7 +61,6 @@
     justify-content: center;
     align-items: center;
     border-radius: 14px;
-    z-index: 10;
     padding: 15px;
 }
 
@@ -78,6 +76,10 @@
     border: 1px solid var(--accent);
     max-width: 90%;
     box-sizing: border-box;
+    position: relative;
+    z-index: 30;          /* nad przyciskami (20) i paskiem wyniku (12) */
+    max-height: 100%;     /* okno nigdy nie wychodzi poza planszę, w razie czego się przewija */
+    overflow-y: auto;
 }
 
 /* ==========================================================================
@@ -152,12 +154,17 @@
     pointer-events: none;
 }
 
+.dino-container.is-fullscreen .board-container:has(#gameOverMenu:not(.hidden), #pauseMenu:not(.hidden)) #scoreBoard,
+.dino-container:fullscreen .board-container:has(#gameOverMenu:not(.hidden), #pauseMenu:not(.hidden)) #scoreBoard {
+    visibility: hidden;
+}
+
 @media (max-width: 768px), (pointer: coarse) {
     .dino-container.is-fullscreen .board-container #scoreBoard,
     .dino-container:fullscreen .board-container #scoreBoard {
         top: 8px;
         padding: 3px 6px;
-        font-size: 11px;
+        font-size: 8px;
     }
 }
 
@@ -284,9 +291,9 @@
    NOWE ELEMENTY: pauza, statystyki, wybór skórki
    ========================================================================== */
 
-/* Przycisk pauzy obok przycisku pełnego ekranu */
+/* Przycisk pauzy obok przycisku pełnego ekranu (12 + 30 szerokości + 8 odstępu) */
 .pause-btn {
-    left: 58px;
+    left: 45px;
 }
 
 /* Statystyki na ekranie Game Over */
@@ -298,7 +305,8 @@
 }
 
 /* Lista wyboru skórki */
-.skin-control select {
+.skin-control select,
+.fps-control select {
     width: 100%;
     padding: 6px 8px;
     border-radius: 8px;
@@ -324,4 +332,65 @@
     #dino-game {
         padding: 8px !important;
     }
+}
+
+/* ==========================================================================
+   OKNA (Start / Pauza / Game Over) NA TELEFONIE
+   Plansza w pionie ma tylko ok. 140 px wysokości, więc okna muszą być kompaktowe
+   ========================================================================== */
+@media (max-width: 768px), (pointer: coarse) {
+    .overlay {
+        padding: 6px;
+    }
+
+    .modal {
+        padding: 8px 12px;
+    }
+
+    .modal h2 {
+        font-size: 1.1rem;
+        margin: 0 0 4px;
+    }
+
+    /* Wynik i Rekord w jednej linii */
+    #gameOverMenu .modal p:not(.game-stats) {
+        display: inline-block;
+        margin: 0 8px;
+        font-size: 0.9rem;
+    }
+
+    #gameOverMenu .game-stats {
+        font-size: 0.7rem;
+        margin: 3px 0;
+        max-width: none;
+    }
+
+    .modal .btn {
+        padding: 8px 14px;
+        font-size: 0.9rem;
+    }
+}
+
+/* W pionie brakuje miejsca na statystyki łączne (są jeszcze w sekcji Osiągnięcia) */
+@media (orientation: portrait) and (max-width: 768px) {
+    #gameOverMenu #totalStats {
+        display: none;
+    }
+}
+
+/* ==========================================================================
+   DUCH REKORDU (włącznik)
+   ========================================================================== */
+
+.ghost-control label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.ghost-control input[type="checkbox"] {
+    width: auto;
+    margin: 0;
+    accent-color: var(--accent);
 }

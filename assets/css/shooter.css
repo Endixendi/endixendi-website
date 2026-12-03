@@ -417,7 +417,7 @@
 /* Przycisk pauzy obok przycisku pełnego ekranu */
 .pause-btn {
     top: 10px;
-    left: 50px;
+    left: 45px;
 }
 
 .pause-btn:disabled {
