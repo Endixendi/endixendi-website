@@ -133,6 +133,8 @@ document.addEventListener('DOMContentLoaded', () => {
             thumb.src = buildGallerySrc(fileName);
             thumb.alt = formatCaption(fileName);
             thumb.className = 'cinema-thumb';
+            thumb.loading = 'lazy';
+            thumb.decoding = 'async';
             thumb.tabIndex = 0;
             thumb.setAttribute('role', 'button');
             thumb.addEventListener('keydown', (e) => {

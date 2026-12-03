@@ -34,6 +34,33 @@
     transform: scale(0.95);
 }
 
+/* Przycisk pauzy: ikona rysowana CSS-em, a nie znakiem ⏸/▶.
+   Glif tekstowy leży w każdej czcionce nieco inaczej i wychodził krzywo (za nisko).
+   JS nadal wstawia znak, ale tu jest ukryty; stan "wstrzymana" ustawia klasa .is-paused. */
+.pause-btn {
+    font-size: 0 !important;
+    line-height: 0;
+}
+
+.pause-btn::before {
+    content: "";
+    display: block;
+    width: 12px;
+    height: 14px;
+    background: linear-gradient(to right, currentColor 0 4px, transparent 4px 8px, currentColor 8px 12px);
+}
+
+/* Trójkąt "wznów" (margin-left koryguje optyczny środek trójkąta) */
+.pause-btn.is-paused::before {
+    width: 0;
+    height: 0;
+    margin-left: 2px;
+    background: none;
+    border-style: solid;
+    border-width: 7px 0 7px 11px;
+    border-color: transparent transparent transparent currentColor;
+}
+
 /* ==========================================================================
    LISTA OSIĄGNIĘĆ (sekcja "Osiągnięcia" w każdej grze)
    Znaczniki: ul.achievements-list > li.achievement[.unlocked] > .achievement-icon + .achievement-body

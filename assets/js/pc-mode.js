@@ -454,9 +454,7 @@ function playStartupSound() {
         .then(() => {
             document.removeEventListener('click', playStartupSound);
         })
-        .catch(() => {
-            console.log("Autoplay zablokowany. Oczekiwanie na interakcję...");
-        });
+        .catch(() => { /* autoplay zablokowany - dźwięk ruszy po pierwszym kliknięciu */ });
 }
 
 window.addEventListener('DOMContentLoaded', playStartupSound);
@@ -472,7 +470,7 @@ if (volumeSlider) {
         if (volValue > 0) {
             systemSounds.bartosz.volume = normalizedVolume;
             if (systemSounds.bartosz.paused) {
-                systemSounds.bartosz.play().catch(err => console.log("Blokada odtwarzania:", err));
+                systemSounds.bartosz.play().catch(() => {});
             }
         } else {
             systemSounds.bartosz.pause();
@@ -492,10 +490,8 @@ function triggerShutdown(event) {
 
     try {
         systemSounds.shutdown.currentTime = 0;
-        systemSounds.shutdown.play().catch(err => console.log("Blokada audio:", err));
-    } catch (e) {
-        console.log("Błąd odtwarzacza:", e);
-    }
+        systemSounds.shutdown.play().catch(() => {});
+    } catch (e) { /* brak dźwięku */ }
 
     const shutdownScreen = document.getElementById('shutdown-screen');
     if (shutdownScreen) {

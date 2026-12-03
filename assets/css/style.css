@@ -1303,28 +1303,29 @@ body.theme-green #main-nav a.active {
 }
 
 /* ==========================================================================
-   RESPONSYWNOŚĆ I MEDIA QUERIES
-   ========================================================================== */
-
-/* ==========================================================================
    ZAKAMUFLOWANY SYSTEM SKRÓTÓW STRONY (INDEX)
    ========================================================================== */
-
-@media screen and (min-width: 1201px) {
-    .pc-only { display: block !important; }
-    .mobile-only { display: none !important; }
-}
 
 .site-shortcut-panel {
     display: none;
     position: fixed;
     top: 15vh;
-    width: 142px;
-    height: 602px;
-    background: rgba(20, 24, 33, 0.9);
-    border: 2px dashed var(--accent);
-    border-radius: 8px;
+    width: 140px;
+    height: 600px;
+    background: #070b1f;
+    border: 1px solid rgba(245, 200, 75, 0.55);
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 0 14px rgba(245, 200, 75, 0.18), 0 6px 18px rgba(0, 0, 0, 0.5);
     z-index: 999;
+}
+
+#navigation-left-panel {
+    left: 20px;
+}
+
+#navigation-right-panel {
+    right: 20px;
 }
 
 .shortcut-holder {
@@ -1340,7 +1341,16 @@ body.theme-green #main-nav a.active {
 }
 
 .shortcut-item.is-active {
-    display: block !important;
+    display: block;
+}
+
+/* Kontener pokazuje się tylko, gdy ma aktywny baner (po zamknięciu X znika sam).
+   Panele boczne: od 1450 px (mieszczą się obok treści), pasek dolny: do 1200 px. */
+@media screen and (min-width: 1450px) {
+    .site-shortcut-panel:has(.shortcut-item.is-active) { display: block; }
+}
+@media screen and (max-width: 1200px) {
+    .mobile-navigation-bar:has(.shortcut-item.is-active) { display: block; }
 }
 
 .shortcut-item a, .shortcut-item img {
@@ -1352,12 +1362,12 @@ body.theme-green #main-nav a.active {
 
 .shortcut-close-trigger {
     position: absolute;
-    top: 4px;
-    right: 4px;
-    background: rgba(239, 68, 68, 0.9);
-    color: white;
-    border: none;
-    border-radius: 4px;
+    top: 5px;
+    right: 5px;
+    background: rgba(7, 11, 31, 0.78);
+    color: #f5c84b;
+    border: 1px solid rgba(245, 200, 75, 0.6);
+    border-radius: 6px;
     width: 20px;
     height: 20px;
     font-size: 13px;
@@ -1367,35 +1377,39 @@ body.theme-green #main-nav a.active {
     justify-content: center;
     font-weight: bold;
     z-index: 1010;
-    transition: background 0.2s;
+    transition: background 0.2s, color 0.2s, border-color 0.2s;
 }
 .shortcut-close-trigger:hover {
     background: #ef4444;
+    border-color: #ef4444;
+    color: #fff;
 }
 
+/* Pasek mobilny: banery mają proporcje 40:9, więc pasek skaluje się z szerokością
+   ekranu (max 640 px) i grafika nigdy nie jest przycinana */
 .mobile-navigation-bar {
 	display: none;
 	position: fixed;
 	bottom: 20px;
-	left: 5%;
+	left: 50%;
 	width: 90%;
-	height: 76px;
-	background: rgba(20, 24, 33, 0.95);
-	border: 2px dashed var(--accent);
-	border-radius: 8px;
+	max-width: 640px;
+	background: #070b1f;
+	border: 1px solid rgba(245, 200, 75, 0.55);
+	border-radius: 10px;
 	z-index: 9999;
 	overflow: hidden;
-	box-shadow: 0 -4px 15px rgba(0, 0, 0, 0.5);
+	box-shadow: 0 0 14px rgba(245, 200, 75, 0.18), 0 -4px 15px rgba(0, 0, 0, 0.5);
 	animation: triggerMobileSlide 0.4s ease-out forwards;
 }
 
-.mobile-navigation-bar.is-open {
-    display: block;
+.mobile-navigation-bar .shortcut-item img {
+    aspect-ratio: 40 / 9;
 }
 
 @keyframes triggerMobileSlide {
-    from { transform: translateY(120px); opacity: 0; }
-    to { transform: translateY(0); opacity: 1; }
+    from { transform: translateX(-50%) translateY(120px); opacity: 0; }
+    to { transform: translateX(-50%) translateY(0); opacity: 1; }
 }
 
 /* ==========================================================================
@@ -1403,8 +1417,6 @@ body.theme-green #main-nav a.active {
    ========================================================================== */
 
 @media screen and (max-width: 1200px) {
-    .pc-only { display: none !important; }
-    .mobile-only { display: block !important; }
 
     #menu-placeholder {
         position: relative;
@@ -1615,14 +1627,11 @@ body.theme-green #main-nav a.active {
     .video iframe { height: auto; }
 }
 
-/* Boczne panele skrótów tylko tam, gdzie mieszczą się obok treści (1100 px + 2 x panel) */
-@media (min-width: 1201px) and (max-width: 1449px) {
-    .pc-only { display: none !important; }
-}
-
-/* Mobilny pasek skrótów nie zasłania przycisku "do góry" */
-body:has(.mobile-navigation-bar.is-open) .floating-back-to-top {
-    bottom: 110px;
+/* Mobilny pasek skrótów nie zasłania przycisku "do góry" (wysokość paska = szerokość x 9/40) */
+@media screen and (max-width: 1200px) {
+    body:has(.mobile-navigation-bar .shortcut-item.is-active) .floating-back-to-top {
+        bottom: calc(min(90vw, 640px) * 9 / 40 + 36px);
+    }
 }
 
 /* Kolor tekstu na przyciskach z motywu (jasny/ciemny akcent) */

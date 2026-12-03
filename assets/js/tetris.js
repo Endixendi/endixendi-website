@@ -110,27 +110,11 @@ function vibrate(ms) {
 
 // --- ZAPIS ---
 
-function loadJSON(key, fallback) {
-    try {
-        let v = store.get(key);
-        if (v === null || v === undefined || v === '') return fallback;
-        if (typeof v === 'string') v = JSON.parse(v);
-        if (typeof v === 'string') v = JSON.parse(v);
-        return (v && typeof v === 'object') ? v : fallback;
-    } catch (e) {
-        return fallback;
-    }
-}
-
-function saveJSON(key, value) {
-    try { store.set(key, JSON.stringify(value)); } catch (e) { /* brak zapisu - gra działa dalej */ }
-}
-
 const stats = Object.assign(
     { games: 0, lines: 0, tetrises: 0, tspins: 0, bestCombo: 0, playSeconds: 0 },
-    loadJSON(STATS_KEY, {})
+    store.getJSON(STATS_KEY, {})
 );
-const achSaved = loadJSON(ACH_KEY, []);
+const achSaved = store.getJSON(ACH_KEY, []);
 const unlockedAch = new Set(Array.isArray(achSaved) ? achSaved : []);
 
 // --- TRYBY GRY ---
@@ -394,7 +378,7 @@ function unlockAch(id) {
     const a = ACH_BY_ID[id];
     if (!a || unlockedAch.has(id)) return;
     unlockedAch.add(id);
-    saveJSON(ACH_KEY, Array.from(unlockedAch));
+    store.setJSON(ACH_KEY, Array.from(unlockedAch));
     run.newAch.push(a.name);
     addFloater(`🏆 ${a.name}`, '#ffd000');
     renderAchievements();
@@ -409,7 +393,7 @@ function syncAchievements() {
             changed = true;
         }
     });
-    if (changed) saveJSON(ACH_KEY, Array.from(unlockedAch));
+    if (changed) store.setJSON(ACH_KEY, Array.from(unlockedAch));
 }
 
 // Zerowanie rekordów, statystyk i osiągnięć (ta sama opcja i komunikat co w pozostałych grach)
@@ -1362,7 +1346,7 @@ function finalizeRun(reason) {
         }
     }
 
-    saveJSON(STATS_KEY, stats);
+    store.setJSON(STATS_KEY, stats);
     refreshSkinOptions();
     refreshBestDisplay(mode);
     renderAchievements();

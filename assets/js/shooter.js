@@ -1363,17 +1363,17 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
-        // Numer fali i combo
+        // Numer fali i combo (nad paskiem bossa, który zajmuje y = 98-108; combo ma do 26 px wysokości)
         if (state.wave > 0) {
             ctx.font = 'bold 12px system-ui, sans-serif';
             ctx.fillStyle = 'rgba(255,255,255,0.85)';
-            ctx.fillText('Fala ' + state.wave, V_WIDTH / 2, 72);
+            ctx.fillText('Fala ' + state.wave, V_WIDTH / 2, 56);
         }
         if (state.combo >= 2) {
             const mult = comboMultiplier();
             ctx.font = 'bold ' + (16 + mult * 2) + 'px system-ui, sans-serif';
             ctx.fillStyle = mult >= 4 ? '#ff6b35' : '#ffd24d';
-            ctx.fillText('COMBO x' + mult + ' (' + state.combo + ')', V_WIDTH / 2, 96);
+            ctx.fillText('COMBO x' + mult + ' (' + state.combo + ')', V_WIDTH / 2, 80);
         }
 
         // Pasek życia bossa z nazwą i znacznikami faz
@@ -1499,8 +1499,12 @@
         ctx.restore();
     }
 
+    function updateScoreText() {
+        if (scoreEl) scoreEl.textContent = 'Wynik: ' + state.score + ' | Rekord: ' + shooterHighScore;
+    }
+
     function updateHUD() {
-        if (scoreEl) scoreEl.textContent = 'Wynik: ' + state.score;
+        updateScoreText();
 
         if (healthFill) {
             const pct = Math.max(0, (state.health / state.maxHealth) * 100);
@@ -1567,6 +1571,7 @@
         if (!pauseBtn) return;
         pauseBtn.disabled = !state.running || state.gameOver;
         pauseBtn.textContent = state.paused ? '▶' : '⏸';
+        pauseBtn.classList.toggle('is-paused', state.paused);
         const label = state.paused ? 'Wznów grę' : 'Pauza';
         pauseBtn.title = label;
         pauseBtn.setAttribute('aria-label', label);
@@ -1642,7 +1647,7 @@
         if (gameOverMenu) gameOverMenu.classList.add('hidden');
 
         sounds.bg.currentTime = 0;
-        sounds.bg.play().catch(() => console.log('Interakcja wymagana do dźwięku'));
+        sounds.bg.play().catch(() => {});
 
         state.lastTime = performance.now();
         state.rafId = requestAnimationFrame(gameLoop);
@@ -1783,6 +1788,7 @@
                 store.remove(KEYS.achievements);
                 store.remove(KEYS.stats);
                 if (finalHighScoreEl) finalHighScoreEl.textContent = '0';
+                updateScoreText();
                 renderAchievements();
             });
         }
@@ -1801,6 +1807,7 @@
         renderAchievements();
         bindOptions();
         updatePauseBtn();
+        updateScoreText();
         startIdle();
 
         if (fullscreenBtn) fullscreenBtn.addEventListener('click', toggleFullscreen);

@@ -9,10 +9,10 @@
   /* =========================
      Stałe i stan
      ========================= */
-  const MENU_PATH = 'menu.html';
-  const FOOTER_PATH = 'footer.html';
+  // Ścieżki absolutne: 404.html jest serwowana pod dowolnym adresem (też w podfolderach)
+  const MENU_PATH = '/menu.html';
+  const FOOTER_PATH = '/footer.html';
   const MOBILE_BP = 1200;              // poniżej: menu hamburger
-  const PANELS_BP = 1450;              // powyżej: boczne panele skrótów (mieszczą się obok treści)
   const MIN_LOADER_MS = 150;
   const MAX_LOADER_MS = 3000;
 
@@ -500,38 +500,26 @@
      Panele skrótów (strona główna)
      ========================= */
   function initSitePanels() {
-    const leftPanel = $('navigation-left-panel');
-    const rightPanel = $('navigation-right-panel');
-    const mobilePanel = $('mobile-sticky-footer');
     const ids = ['goldsaver', 'dc', 'instant', 'tipply', 'cs'];
     const pick = () => ids[Math.floor(Math.random() * ids.length)];
+    const activate = (panelId, id) => {
+      const item = document.querySelector(`#${panelId} .shortcut-item[data-id="${id}"]`);
+      if (item) item.classList.add('is-active');
+    };
 
-    if (leftPanel && rightPanel && window.innerWidth > PANELS_BP) {
-      const left = pick();
-      let right = pick();
-      while (right === left) right = pick();
+    // Które kontenery są widoczne (panele boczne / pasek dolny) rozstrzyga CSS wg szerokości ekranu
+    const left = pick();
+    let right = pick();
+    while (right === left) right = pick();
 
-      const l = leftPanel.querySelector(`.shortcut-item[data-id="${left}"]`);
-      const r = rightPanel.querySelector(`.shortcut-item[data-id="${right}"]`);
-      if (l) l.classList.add('is-active');
-      if (r) r.classList.add('is-active');
-
-      leftPanel.style.display = 'block';
-      rightPanel.style.display = 'block';
-    }
-
-    if (mobilePanel && window.innerWidth <= MOBILE_BP) {
-      setTimeout(() => {
-        const m = mobilePanel.querySelector(`.shortcut-item[data-id="${pick()}"]`);
-        if (m) m.classList.add('is-active');
-        mobilePanel.classList.add('is-open');
-      }, 50);
-    }
+    activate('navigation-left-panel', left);
+    activate('navigation-right-panel', right);
+    activate('mobile-sticky-footer', pick());
   }
 
   function dismissPanel(elementId) {
     const target = $(elementId);
-    if (target) target.style.setProperty('display', 'none', 'important');
+    if (target) target.querySelectorAll('.is-active').forEach((el) => el.classList.remove('is-active'));
   }
 
   /* =========================

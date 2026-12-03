@@ -31,6 +31,22 @@
             } catch (e) {
                 delete memory[key];
             }
+        },
+        // Odczyt obiektu/tablicy zapisanych jako JSON (toleruje podwójnie zakodowany JSON).
+        // Przy braku wartości lub błędzie zwraca fallback.
+        getJSON(key, fallback) {
+            try {
+                let v = window.store.get(key);
+                if (v === null || v === undefined || v === '') return fallback;
+                if (typeof v === 'string') v = JSON.parse(v);
+                if (typeof v === 'string') v = JSON.parse(v);
+                return (v && typeof v === 'object') ? v : fallback;
+            } catch (e) {
+                return fallback;
+            }
+        },
+        setJSON(key, value) {
+            window.store.set(key, JSON.stringify(value));
         }
     };
 })();

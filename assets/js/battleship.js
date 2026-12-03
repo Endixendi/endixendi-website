@@ -114,44 +114,20 @@ if (effectsSlider) {
     });
 }
 
-/* --- ZAPIS (bezpieczny, gdy storage.js nie jest załadowany) --- */
-
-function safeGet(key) {
-    try { return typeof store !== 'undefined' ? store.get(key) : null; } catch (e) { return null; }
-}
-
-function safeSet(key, value) {
-    try { if (typeof store !== 'undefined') store.set(key, value); } catch (e) { /* brak zapisu */ }
-}
-
-function loadJSON(key, fallback) {
-    try {
-        let v = safeGet(key);
-        if (v === null || v === undefined || v === '') return fallback;
-        if (typeof v === 'string') v = JSON.parse(v);
-        if (typeof v === 'string') v = JSON.parse(v);
-        return (v && typeof v === 'object') ? v : fallback;
-    } catch (e) {
-        return fallback;
-    }
-}
-
-function saveJSON(key, value) {
-    safeSet(key, JSON.stringify(value));
-}
+/* --- ZAPIS (przez store z storage.js) --- */
 
 function loadString(key, fallback) {
-    const v = safeGet(key);
+    const v = store.get(key);
     return (v === null || v === undefined || v === '') ? fallback : String(v).replace(/"/g, '');
 }
 
 const stats = Object.assign(
     { games: 0, wins: 0, losses: 0, shots: 0, hits: 0, streak: 0, bestStreak: 0, byDiff: {}, bestShots: {} },
-    loadJSON(STATS_KEY, {})
+    store.getJSON(STATS_KEY, {})
 );
 if (!stats.byDiff || typeof stats.byDiff !== 'object') stats.byDiff = {};
 if (!stats.bestShots || typeof stats.bestShots !== 'object') stats.bestShots = {};
-const achSaved = loadJSON(ACH_KEY, []);
+const achSaved = store.getJSON(ACH_KEY, []);
 const unlockedAch = new Set(Array.isArray(achSaved) ? achSaved : []);
 
 const ACHIEVEMENTS = [
@@ -1084,7 +1060,7 @@ function checkWin() {
 function unlockAch(id) {
     if (unlockedAch.has(id) || !ACH_BY_ID[id]) return;
     unlockedAch.add(id);
-    saveJSON(ACH_KEY, Array.from(unlockedAch));
+    store.setJSON(ACH_KEY, Array.from(unlockedAch));
     log(`🏆 Osiągnięcie: ${ACH_BY_ID[id].name}`, "victory");
     renderAchievements();
 }
@@ -1099,7 +1075,7 @@ function syncAchievements() {
             changed = true;
         }
     });
-    if (changed) saveJSON(ACH_KEY, Array.from(unlockedAch));
+    if (changed) store.setJSON(ACH_KEY, Array.from(unlockedAch));
 }
 
 function recordGame(playerWon) {
@@ -1135,7 +1111,7 @@ function recordGame(playerWon) {
         stats.byDiff[d].l++;
     }
 
-    saveJSON(STATS_KEY, stats);
+    store.setJSON(STATS_KEY, stats);
     renderAchievements();
 }
 
@@ -1179,9 +1155,7 @@ function playAudio(type) {
             audio[type].currentTime = 0;
             audio[type].play().catch(() => {});
         }
-    } catch (e) {
-        console.log("Audio error", e);
-    }
+    } catch (e) { /* brak dźwięku - gra działa dalej */ }
 }
 
 /* --- SEKCJA OSIĄGNIĘĆ (ten sam układ i klasy co w Dino) --- */
@@ -1372,7 +1346,7 @@ function injectUI() {
     const prevDiff = loadString(DIFF_KEY, difficultySelect.value || 'easy');
     fillSelect(difficultySelect, DIFFICULTIES);
     difficultySelect.value = DIFF_NAMES[prevDiff] ? prevDiff : 'easy';
-    difficultySelect.addEventListener('change', () => safeSet(DIFF_KEY, difficultySelect.value));
+    difficultySelect.addEventListener('change', () => store.set(DIFF_KEY, difficultySelect.value));
 
     // Wybór zasad
     rulesSelect = getOrCreate('rules-select', () => {
@@ -1391,7 +1365,7 @@ function injectUI() {
     fillSelect(rulesSelect, RULES);
     const prevRules = loadString(RULES_KEY, 'classic');
     rulesSelect.value = RULES.some(r => r[0] === prevRules) ? prevRules : 'classic';
-    rulesSelect.addEventListener('change', () => safeSet(RULES_KEY, rulesSelect.value));
+    rulesSelect.addEventListener('change', () => store.set(RULES_KEY, rulesSelect.value));
 
     // Potwierdzanie strzału (domyślnie włączone na ekranach dotykowych)
     const coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
@@ -1408,12 +1382,12 @@ function injectUI() {
         insertAfter(rulesSelect, label);
         return input;
     });
-    const savedConfirm = safeGet(CONFIRM_KEY);
+    const savedConfirm = store.get(CONFIRM_KEY);
     confirmShotEl.checked = savedConfirm === null || savedConfirm === undefined
         ? coarse
         : String(savedConfirm) === '1';
     confirmShotEl.addEventListener('change', () => {
-        safeSet(CONFIRM_KEY, confirmShotEl.checked ? '1' : '0');
+        store.set(CONFIRM_KEY, confirmShotEl.checked ? '1' : '0');
         clearAim();
     });
 
@@ -1592,7 +1566,7 @@ window.addEventListener('load', () => {
         if (btnClear) btnClear.style.display = 'none';
         updateFleetInfo();
 
-        audio.music.play().catch(e => console.log("Muzyka wymaga interakcji", e));
+        audio.music.play().catch(() => {});
 
         log(`Systemy bojowe aktywne (${DIFF_NAMES[gameState.difficulty]}, ${RULES.find(r => r[0] === gameState.rules)[1]}). Wybierz cel.`, "player");
         startTurn('player');

@@ -82,22 +82,6 @@ let scale = 1;
 
 // --- ZAPIS (localStorage przez store) ---
 
-function loadJSON(key, fallback) {
-    try {
-        let v = store.get(key);
-        if (v === null || v === undefined || v === '') return fallback;
-        if (typeof v === 'string') v = JSON.parse(v);
-        if (typeof v === 'string') v = JSON.parse(v);
-        return (v && typeof v === 'object') ? v : fallback;
-    } catch (e) {
-        return fallback;
-    }
-}
-
-function saveJSON(key, value) {
-    try { store.set(key, JSON.stringify(value)); } catch (e) { /* brak zapisu - gra działa dalej */ }
-}
-
 // --- STAN GRY ---
 
 let player = null;
@@ -148,8 +132,8 @@ function createRun() {
 let run = createRun();
 
 // Statystyki globalne i osiągnięcia
-const stats = Object.assign({ games: 0, crystals: 0, distance: 0, bestTime: 0 }, loadJSON('dinoStats', {}));
-const achSaved = loadJSON('dinoAch', []);
+const stats = Object.assign({ games: 0, crystals: 0, distance: 0, bestTime: 0 }, store.getJSON('dinoStats', {}));
+const achSaved = store.getJSON('dinoAch', []);
 const unlockedAch = new Set(Array.isArray(achSaved) ? achSaved : []);
 
 // Monitorowanie wciśniętych klawiszy
@@ -266,7 +250,7 @@ function checkAchievements() {
         if (!unlockedAch.has(a.id) && a.test()) {
             unlockedAch.add(a.id);
             run.newAch.push(a.name);
-            saveJSON('dinoAch', Array.from(unlockedAch));
+            store.setJSON('dinoAch', Array.from(unlockedAch));
             showToast(`🏆 Osiągnięcie: ${a.name}`, '#ffd000');
             unlockedNow = true;
         }
@@ -283,7 +267,7 @@ function syncAchievementsWithHighScore() {
             changed = true;
         }
     });
-    if (changed) saveJSON('dinoAch', Array.from(unlockedAch));
+    if (changed) store.setJSON('dinoAch', Array.from(unlockedAch));
 }
 
 // Lista osiągnięć widoczna na stronie (sekcja #dino-achievements)
@@ -414,8 +398,29 @@ function redrawIdle() {
     }
 }
 
+// Wynik i rekord (#scoreBoard) leżą poza kontenerem gry, więc w pełnym ekranie nie byłyby widoczne.
+// Na czas pełnego ekranu przenosimy je na planszę (dino.css ustawia je w rogu), potem wracają na miejsce.
+const scoreBoardEl = document.getElementById('scoreBoard');
+const scoreBoardHome = scoreBoardEl
+    ? { parent: scoreBoardEl.parentNode, next: scoreBoardEl.nextSibling }
+    : null;
+
+function moveScoreBoard(active) {
+    if (!scoreBoardEl || !scoreBoardHome || !scoreBoardHome.parent) return;
+    const board = canvas.parentElement;
+    if (active) {
+        if (board && scoreBoardEl.parentNode !== board) board.appendChild(scoreBoardEl);
+    } else if (scoreBoardEl.parentNode !== scoreBoardHome.parent) {
+        const next = scoreBoardHome.next && scoreBoardHome.next.parentNode === scoreBoardHome.parent
+            ? scoreBoardHome.next
+            : null;
+        scoreBoardHome.parent.insertBefore(scoreBoardEl, next);
+    }
+}
+
 function updateFullscreenState() {
     const active = isFullscreenActive();
+    moveScoreBoard(active);
     if (fullscreenBtn) {
         fullscreenBtn.textContent = active ? '✕' : '⛶';
         fullscreenBtn.title = active ? 'Wyjdź z pełnego ekranu' : 'Pełny ekran';
@@ -1070,7 +1075,10 @@ function initGame() {
 
     scoreEl.textContent = score;
     if (pauseMenu) pauseMenu.classList.add('hidden');
-    if (pauseBtn) pauseBtn.textContent = '⏸';
+    if (pauseBtn) {
+        pauseBtn.textContent = '⏸';
+        pauseBtn.classList.remove('is-paused');
+    }
 
     clouds = [
         new Cloud(V_WIDTH / 3),
@@ -1424,7 +1432,10 @@ function setPaused(value) {
     }
 
     if (pauseMenu) pauseMenu.classList.toggle('hidden', !paused);
-    if (pauseBtn) pauseBtn.textContent = paused ? '▶' : '⏸';
+    if (pauseBtn) {
+        pauseBtn.textContent = paused ? '▶' : '⏸';
+        pauseBtn.classList.toggle('is-paused', paused);
+    }
 }
 
 function endGame() {
@@ -1450,7 +1461,7 @@ function endGame() {
     stats.crystals += run.crystals;
     stats.distance += run.distance;
     stats.bestTime = Math.max(stats.bestTime, Math.round(run.time));
-    saveJSON('dinoStats', stats);
+    store.setJSON('dinoStats', stats);
     renderAchievements();
 
     finalScoreEl.textContent = score;
