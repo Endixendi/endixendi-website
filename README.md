@@ -20,13 +20,13 @@ Strona używa czystego JavaScriptu do dynamicznego wstrzykiwania powtarzalnych e
 * **Statki — Bitwa Morska (`battleship.html`)** — gra planszowa z komputerem na czterech poziomach (*Łatwy*, *Normalny*, *Trudny*, *Cheater*) i w trzech wariantach zasad (klasyczne, bez dodatkowego ruchu, salwa). Ręczne rozstawianie floty, wykrywanie zatopień, oznaczanie pól wokół zatopionych statków, statystyki i osiągnięcia.
 * **PC Mode (`pc-mode.html`)** — symulator systemu operacyjnego: okna z przeciąganiem, menu Start, Notatnik z zapisem, konsola poleceń, przeglądarka z mini-grą, mikser głośności i kalendarz.
 
-> **Wspólne moduły gier:** przycisk pełnego ekranu i jego style współdzielone są przez `assets/css/games.css` (Dino, Tetris, Shooter), a obsługa trybu pełnoekranowego (Fullscreen API + fallback dla iOS) przez `assets/js/fullscreen.js` (wszystkie gry z przyciskiem pełnego ekranu, w tym Statki). Przycisk **„Wyzeruj rekord i osiągnięcia”** znajduje się w sekcji Osiągnięcia każdej gry.
+> **Wspólne moduły gier:** przycisk pełnego ekranu, ikona pauzy (rysowana w CSS) i lista osiągnięć mają wspólne style w `assets/css/games.css` (Dino, Tetris, Shooter), a obsługa trybu pełnoekranowego (Fullscreen API + fallback dla iOS) przez `assets/js/fullscreen.js` (wszystkie gry z przyciskiem pełnego ekranu, w tym Statki). Przycisk **„Wyzeruj rekord i osiągnięcia”** znajduje się w sekcji Osiągnięcia każdej gry.
 
 #### 📱 Układ na telefonach
-Każda gra ma osobne reguły dla widoku zwykłego i pełnoekranowego, w pionie i w poziomie. Telefon w poziomie jest rozpoznawany po **niskiej wysokości ekranu** (`max-height: 560px`), a nie po szerokości, ponieważ współczesne telefony w poziomie często mają ponad 900 px szerokości. Planszę zawsze liczy się z dostępnej wysokości i szerokości okna (`dvh`), z zachowaniem proporcji.
+Każda gra ma osobne reguły dla widoku zwykłego i pełnoekranowego, w pionie i w poziomie. Telefon w poziomie jest rozpoznawany po **niskiej wysokości ekranu** (`max-height` rzędu 600–620 px), a nie po szerokości, ponieważ współczesne telefony w poziomie często mają ponad 900 px szerokości. Planszę zawsze liczy się z dostępnej wysokości i szerokości okna (`dvh`), z zachowaniem proporcji.
 
 #### 🏆 Osiągnięcia i reset postępu
-Dino, Tetris, Shooter i Statki mają taki sam wygląd listy osiągnięć (`#achievementsList`) i taki sam przycisk resetu (`#resetProgressBtn`). Reset usuwa rekordy, statystyki, osiągnięcia i wybraną skórkę danej gry (ustawienia, takie jak głośność, tryb czy poziom trudności, zostają), a następnie przeładowuje stronę.
+Dino, Tetris, Shooter i Statki mają taki sam wygląd listy osiągnięć (`#achievementsList`) i taki sam przycisk resetu (`#resetProgressBtn`). Reset usuwa rekordy, statystyki i osiągnięcia danej gry, a w Dino i Tetrisie przywraca też domyślną skórkę (ustawienia, takie jak głośność, tryb czy poziom trudności, zostają). Widok gry odświeża się od razu, bez przeładowania strony.
 
 ### 📱 Informacje i multimedia
 * **Strona główna (`index.html`)** — sekcja „O mnie”, pełna specyfikacja PC i peryferiów, odnośniki do social mediów, najnowsze filmy z YouTube, skróty do partnerów.
@@ -76,7 +76,7 @@ Wszystko zostaje wyłącznie na urządzeniu użytkownika (szczegóły w `polityk
 │   │   ├── battleship.css    # Style gry Statki
 │   │   ├── dino.css          # Style gry Dino
 │   │   ├── gallery.css       # Style galerii zdjęć
-│   │   ├── games.css         # Wspólne style gier (przycisk pełnego ekranu, nakładki)
+│   │   ├── games.css         # Wspólne style gier (przycisk pełnego ekranu, ikona pauzy, lista osiągnięć)
 │   │   ├── linux.css         # Style strony Linux vs Windows
 │   │   ├── pc-mode.css       # Style symulatora PC Mode
 │   │   ├── shooter.css       # Style gry Shooter
@@ -99,7 +99,7 @@ Wszystko zostaje wyłącznie na urządzeniu użytkownika (szczegóły w `polityk
 │   │   ├── pc-mode.js        # Silnik symulatora PC Mode
 │   │   ├── script.js         # Wspólna logika: ładowanie menu/stopki, nawigacja, motywy, efekty sezonowe, panele
 │   │   ├── shooter.js        # Silnik gry Shooter
-│   │   ├── storage.js        # Bezpieczny wrapper localStorage (ładować jako pierwszy)
+│   │   ├── storage.js        # Bezpieczny wrapper localStorage + getJSON/setJSON (ładować jako pierwszy)
 │   │   ├── tetris.js         # Silnik gry Tetris
 │   │   └── tools.js          # Wyszukiwarka, filtr kategorii i licznik narzędzi
 │   └── sounds/               # Efekty dźwiękowe i muzyka gier
@@ -126,18 +126,6 @@ Wszystko zostaje wyłącznie na urządzeniu użytkownika (szczegóły w `polityk
 ├── tools-all.html            # Przydatne narzędzia
 └── tools-rec.html            # Narzędzia do wideo i grafiki + poradniki YT
 ```
-
----
-
-## 🎨 Źródła i Podziękowania (Resources)
-
-Projekt wykorzystuje poniższe materiały od zewnętrznych twórców:
-
-| Typ zasobu | Nazwa / Tytuł | Autor | Link |
-| :--- | :--- | :--- | :--- |
-| **Ikona** | YouTube TV macOS BigSur | Elias | [Zobacz](https://icon-icons.com/icon/youtube-tv-macos-bigsur/189526) |
-| **Tło wideo** | The Ride (12 Hours, 4K) | VISUALDON | [Zobacz](https://youtu.be/pAoQXVAwp84) |
-| **Muzyka** | HOME - Resonance | Electronic Gems | [Posłuchaj](https://youtu.be/8GW6sLrK40k) |
 
 ---
 
