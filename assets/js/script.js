@@ -31,7 +31,7 @@
     { cls: 'theme-blue', text: 'Styl: Niebieski' }
   ];
 
-  const state = { particleInterval: null, seasonalIcon: '😎' };
+  const state = { particleInterval: null, seasonalIcon: '😎', faviconHref: null };
 
   /* =========================
      Pomocnicze
@@ -69,6 +69,7 @@
       loadHTML('menu-placeholder', MENU_PATH).then(() => {
         initMenuToggle();
         highlightActiveNav();
+        syncLogos();
       }),
       loadHTML('footer-placeholder', FOOTER_PATH).then(() => {
         const yr = $('footer-year');
@@ -327,6 +328,69 @@
   }
 
   /* =========================
+     Logo zależne od motywu
+     ========================= */
+  // niebieski (domyślny): logo.png, logo-kolo.png | czerwony: -r | zielony: -g | sezonowy (Kalendarz): -k
+  const LOGO_RE = /^((?:.*\/)?)logo(-kolo)?(?:-[rgk])?\.png(\?.*)?$/;
+
+  function themeLogoSuffix() {
+    const cl = document.body.classList;
+    if (cl.contains('theme-red')) return '-r';
+    if (cl.contains('theme-green')) return '-g';
+    if (SEASONAL_THEMES.some((t) => cl.contains(t))) return '-k';
+    return '';
+  }
+
+  // Favicon: sprawdzamy, czy plik w danym kolorze istnieje, usuwamy stare <link rel="icon">
+  // i wstawiamy nowy (tak robią biblioteki zmieniające ikonę zakładki "na żywo")
+  function syncFavicon(suffix) {
+    const first = document.querySelector('link[rel~="icon"]');
+    const m = first && (first.getAttribute('href') || '').match(LOGO_RE);
+    if (!m) return;
+    const base = m[1] + 'logo' + (m[2] || '') + '.png';
+    const next = m[1] + 'logo' + (m[2] || '') + suffix + '.png';
+    if (state.faviconHref === next) return;
+
+    const apply = (href) => {
+      state.faviconHref = href;
+      document.querySelectorAll('link[rel~="icon"]').forEach((l) => l.remove());
+      const link = document.createElement('link');
+      link.rel = 'icon';
+      link.type = 'image/png';
+      link.href = href;
+      document.head.appendChild(link);
+    };
+
+    if (!suffix) { apply(base); return; }
+    const probe = new Image();
+    probe.onload = () => apply(next);
+    probe.onerror = () => apply(base);   // brak pliku w danym kolorze: zostaje niebieski
+    probe.src = next;
+  }
+
+  function syncLogos() {
+    // PC Mode ma własną, stałą paletę
+    if (document.body.classList.contains('pc-mode-body')) return;
+    const suffix = themeLogoSuffix();
+
+    const swap = (el, attr) => {
+      const val = el.getAttribute(attr);
+      const m = val && val.match(LOGO_RE);
+      if (!m) return;
+      const base = m[1] + 'logo' + (m[2] || '') + '.png' + (m[3] || '');
+      const next = m[1] + 'logo' + (m[2] || '') + suffix + '.png' + (m[3] || '');
+      if (val !== next) el.setAttribute(attr, next);
+      // Gdyby pliku w danym kolorze brakowało, wracamy do niebieskiego logo
+      if (el.tagName === 'IMG') {
+        el.onerror = suffix ? () => { el.onerror = null; el.setAttribute(attr, base); } : null;
+      }
+    };
+
+    document.querySelectorAll('img').forEach((img) => swap(img, 'src'));
+    syncFavicon(suffix);
+  }
+
+  /* =========================
      Motywy: ręczne i sezonowe
      ========================= */
   function initThemeSystem() {
@@ -351,6 +415,9 @@
       else if (themeBtn) themeBtn.textContent = THEME_CYCLE[1].text;
     }
 
+    syncLogos();
+    window.addEventListener('load', () => { state.faviconHref = null; syncLogos(); }, { once: true });
+
     if (themeBtn && !themeBtn.dataset.bound) {
       themeBtn.addEventListener('click', () => {
         index = (index + 1) % THEME_CYCLE.length;
@@ -366,6 +433,7 @@
           initSeasonalSystem();
         }
         highlightActiveNav();
+        syncLogos();
       });
       themeBtn.dataset.bound = 'true';
     }
