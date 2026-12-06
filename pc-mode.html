@@ -3,11 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="PC Mode: interaktywny symulator systemu operacyjnego Endixendi z oknami, Notatnikiem i mini-grą.">
-    <title>PC Mode - Gaming OS</title>
-    <link rel="stylesheet" href="assets/css/style.css"> 
+    <meta name="description" content="PC Mode: interaktywny symulator systemu Linux GamingOS z oknami, konsolą, eksploratorem plików, przeglądarką i grami.">
+    <title>PC Mode - GamingOS</title>
+    <link rel="stylesheet" href="assets/css/style.css">
     <link rel="stylesheet" href="assets/css/pc-mode.css">
-    <link rel="icon" href="assets/images/logo-kolo.png" type="image/png"> 
+    <link rel="icon" href="assets/images/logo-kolo.png" type="image/png">
     <noscript><style>#loader { display: none; }</style></noscript>
 </head>
 <body class="pc-mode-body">
@@ -16,348 +16,250 @@
         <img src="assets/images/logo-kolo.png" alt="Loading..." class="loader-logo">
     </div>
 
-    <div class="crt-lines"></div>
+    <!-- Nakładki ekranu: jasność, światło nocne, filtr CRT -->
+    <div id="os-dim" class="os-overlay-dim"></div>
+    <div id="os-warm" class="os-overlay-warm"></div>
+    <div class="crt-lines" id="os-crt"></div>
 
-    <div class="desktop-arena">
-        
-        <div class="nebula-glow"></div>
-        <div class="fullscreen-grid-3d"></div>
-        
-        <div class="desktop-grid">
-            <a href="tetris.html" class="desktop-icon">
-                <div class="icon-wrapper"><img src="assets/images/game/game1-icon.png" alt="Tetris"></div>
-                <span class="icon-label">Tetris Retro</span>
-            </a>
-            <a href="battleship.html" class="desktop-icon">
-                <div class="icon-wrapper"><img src="assets/images/game/game2-icon.png" alt="Statki"></div>
-                <span class="icon-label">Statki Retro</span>
-            </a>
-            <a href="dino.html" class="desktop-icon">
-                <div class="icon-wrapper"><img src="assets/images/game/game3-icon.png" alt="Dino"></div>
-                <span class="icon-label">Dino Game</span>
-            </a>
-            <a href="shooter.html" class="desktop-icon">
-                <div class="icon-wrapper"><img src="assets/images/game/game4-icon.png" alt="Shooter"></div>
-                <span class="icon-label">Shooter</span>
-            </a>
+    <!-- Ekran startowy (BIOS / GRUB / log jądra) -->
+    <div id="os-boot" class="os-boot" hidden></div>
+
+    <!-- Ekran logowania / blokady -->
+    <div id="os-login" class="os-login" hidden>
+        <div class="os-login-clock">
+            <div id="login-time">00:00</div>
+            <div id="login-date"></div>
         </div>
-
-        <div id="start-menu" class="start-menu-panel">
-            <div class="start-menu-sidebar">
-                <div class="sidebar-avatar">
-                    <img src="assets/images/logo-kolo.png" alt="User Logo" class="avatar-img">
-                </div>
+        <form id="login-form" class="os-login-card" autocomplete="off">
+            <img class="os-login-avatar" src="assets/images/logo-kolo.png" alt="Awatar użytkownika">
+            <h2>Player_One</h2>
+            <p id="login-hint">Zaloguj się, aby uruchomić pulpit</p>
+            <div class="os-login-row">
+                <input type="password" id="login-pass" placeholder="Hasło" autocomplete="off" aria-label="Hasło">
+                <button type="submit" id="login-btn" aria-label="Zaloguj się">➜</button>
             </div>
-            <div class="start-menu-links">
-                <div>
-                    <a href="index.html" class="start-item main-page-btn">
-                        <span class="start-item-icon">🏠</span> Strona Główna
-                    </a>
-                    <hr class="menu-hr">
-                    <div class="menu-section-title">Aplikacje systemowe</div>
-                    <div class="start-item" onclick="openWindow('win-notepad'); toggleStartMenu(event)">
-                        <span class="start-item-icon">📝</span> Notatnik
-                    </div>
-                    <div class="start-item" onclick="openWindow('win-browser'); toggleStartMenu(event)">
-                        <span class="start-item-icon">🌐</span> Przeglądarka
-                    </div>
-                    <div class="start-item" onclick="openWindow('win-files'); toggleStartMenu(event)">
-                        <span class="start-item-icon">📂</span> Eksplorator
-                    </div>
-                    <div class="start-item" onclick="openWindow('win-term'); toggleStartMenu(event)">
-                        <span class="start-item-icon">💻</span> Konsola
-                    </div>
-                    <div class="start-item" onclick="openWindow('win-about'); toggleStartMenu(event)">
-                        <span class="start-item-icon">ℹ️</span> O systemie
-                    </div>
-                </div>
-                <div>
-                    <hr class="menu-hr">
-                    <div class="start-item exit-btn" onclick="triggerShutdown(event)">
-                        <span class="start-item-icon">⭕</span> Wyloguj się
-                    </div>
-                </div>
-            </div>
+        </form>
+        <div class="os-login-foot">
+            <span>GamingOS 3.0 · Penguin Retro</span>
+            <span class="os-login-power">
+                <button type="button" data-power="reboot" title="Uruchom ponownie" aria-label="Uruchom ponownie">🔄</button>
+                <button type="button" data-power="shutdown" title="Wyłącz komputer" aria-label="Wyłącz komputer">⏻</button>
+            </span>
         </div>
+    </div>
 
-        <div id="win-notepad" class="sys-window" onmousedown="focusWindow(this)">
-            <div class="window-header" onmousedown="dragWindow(event, 'win-notepad')">
-                <span class="window-title">📝 Notatnik</span>
-                <button class="window-close" onclick="closeWindow('win-notepad')">✕</button>
-            </div>
-            <div class="window-body">
-                <div class="notepad-toolbar">
-                    <button onclick="saveNote()">Zapisz</button>
-                    <button onclick="exportNote()">Eksportuj (.txt)</button>
-                    <span id="notepad-status"></span>
-                </div>
-                <textarea id="notepad-text"></textarea>
-            </div>
+    <!-- Pulpit -->
+    <div id="os-desktop" class="os-desktop" hidden>
+        <div id="os-wall" class="os-wall">
+            <div class="os-wall-a"></div>
+            <div class="os-wall-b"></div>
+            <div class="os-wall-c"></div>
+            <div class="os-wall-d"></div>
+            <canvas id="os-matrix" class="os-matrix"></canvas>
         </div>
+        <div id="os-icons" class="os-icons" role="list"></div>
+        <div id="os-snap" class="os-snap"></div>
+        <div id="os-drop" class="os-drop" hidden><div>📥 Upuść pliki lub folder<br><small>muzyka, wideo, zdjęcia - otworzą się w odtwarzaczach</small></div></div>
+        <div id="os-windows" class="os-windows">
 
-        <div id="win-about" class="sys-window" onmousedown="focusWindow(this)">
-            <div class="window-header" onmousedown="dragWindow(event, 'win-about')">
-                <span class="window-title">ℹ️ O systemie GamingOS</span>
-                <button class="window-close" onclick="closeWindow('win-about')">✕</button>
+            <!-- Notatnik -->
+            <div id="win-notepad" class="sys-window" data-title="Notatnik" data-icon="📝" data-w="580" data-h="430">
+                <div class="os-win-body notepad-body">
+                    <div class="os-toolbar" id="np-toolbar">
+                        <button type="button" data-np="new">📄 Nowy</button>
+                        <button type="button" data-np="open">📂 Otwórz…</button>
+                        <button type="button" data-np="save">💾 Zapisz</button>
+                        <button type="button" data-np="saveas">Zapisz jako…</button>
+                        <button type="button" data-np="export">⬇ Eksportuj .txt</button>
+                        <span class="os-sep"></span>
+                        <button type="button" data-np="wrap" id="np-wrap" title="Zawijanie wierszy">↩ Zawijanie</button>
+                        <button type="button" data-np="smaller" title="Mniejsza czcionka">A−</button>
+                        <button type="button" data-np="bigger" title="Większa czcionka">A+</button>
+                        <span id="notepad-status" class="os-toolbar-status"></span>
+                    </div>
+                    <textarea id="notepad-text" class="notepad-area" spellcheck="false" placeholder="Zacznij pisać… (Ctrl+S zapisuje)"></textarea>
+                    <div class="os-statusbar">
+                        <span id="np-file">Bez tytułu</span>
+                        <span id="np-pos">Ln 1, Kol 1</span>
+                        <span id="np-count">0 znaków</span>
+                    </div>
+                </div>
             </div>
-            <div class="window-body">
-                <div class="window-content">
-                    <h3 class="about-title">GamingOS v2.0 Retroware</h3>
-                    <p>Nostalgiczna nakładka systemowa stworzona w klimacie retro cyberpunk.</p>
+
+            <!-- Eksplorator plików -->
+            <div id="win-files" class="sys-window" data-title="Pliki" data-icon="📂" data-w="720" data-h="470">
+                <div class="os-win-body" id="files-root"></div>
+            </div>
+
+            <!-- Konsola -->
+            <div id="win-term" class="sys-window" data-title="Konsola" data-icon="💻" data-w="680" data-h="440">
+                <div class="os-win-body terminal-body">
+                    <div id="terminal-output" class="terminal-output-area" aria-live="polite"></div>
+                    <div class="term-input-container">
+                        <span class="term-prompt" id="terminal-prompt"></span>
+                        <input type="text" id="terminal-input" class="term-input-field" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Wiersz poleceń">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Przeglądarka -->
+            <div id="win-browser" class="sys-window" data-title="Cyber Netscape Browser" data-icon="🌐" data-w="840" data-h="680" data-min-w="420" data-min-h="320">
+                <div class="os-win-body browser-body-bg" id="browser-root"></div>
+            </div>
+
+            <!-- Ustawienia -->
+            <div id="win-settings" class="sys-window" data-title="Ustawienia" data-icon="⚙️" data-w="720" data-h="500">
+                <div class="os-win-body" id="settings-root"></div>
+            </div>
+
+            <!-- Monitor systemu -->
+            <div id="win-monitor" class="sys-window" data-title="Monitor systemu" data-icon="📊" data-w="640" data-h="470">
+                <div class="os-win-body" id="monitor-root"></div>
+            </div>
+
+            <!-- Kalkulator -->
+            <div id="win-calc" class="sys-window" data-title="Kalkulator" data-icon="🧮" data-w="300" data-h="430" data-min-w="260" data-min-h="380">
+                <div class="os-win-body" id="calc-root"></div>
+            </div>
+
+            <!-- Odtwarzacz muzyki -->
+            <div id="win-music" class="sys-window" data-title="Odtwarzacz muzyki" data-icon="🎵" data-w="540" data-h="580" data-min-w="340" data-min-h="440">
+                <div class="os-win-body" id="music-root"></div>
+            </div>
+
+            <!-- Odtwarzacz wideo -->
+            <div id="win-video" class="sys-window" data-title="Odtwarzacz wideo" data-icon="🎬" data-w="780" data-h="500" data-min-w="360" data-min-h="300">
+                <div class="os-win-body" id="video-root"></div>
+            </div>
+
+            <!-- Zdjęcia -->
+            <div id="win-photos" class="sys-window" data-title="Zdjęcia" data-icon="🖼️" data-w="800" data-h="560" data-min-w="340" data-min-h="300">
+                <div class="os-win-body" id="photos-root"></div>
+            </div>
+
+            <!-- O systemie -->
+            <div id="win-about" class="sys-window" data-title="O systemie GamingOS" data-icon="ℹ️" data-w="520" data-h="520">
+                <div class="os-win-body about-body">
+                    <div class="about-hero">
+                        <img src="assets/images/logo-kolo.png" alt="" class="about-logo">
+                        <div>
+                            <h3 class="about-title">GamingOS 3.0 „Penguin Retro”</h3>
+                            <p>Nostalgiczna nakładka systemowa stworzona w klimacie retro cyberpunk, działająca w przeglądarce jak prawdziwy system Linux.</p>
+                        </div>
+                    </div>
+                    <table class="about-table" id="about-table"></table>
+                    <hr class="about-hr">
+                    <strong>Skróty klawiszowe:</strong>
+                    <ul class="about-list about-keys">
+                        <li><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> - Konsola</li>
+                        <li><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd> - Pliki</li>
+                        <li><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>L</kbd> - Zablokuj ekran</li>
+                        <li><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>D</kbd> - Pokaż pulpit</li>
+                        <li><kbd>Ctrl</kbd>+<kbd>S</kbd> - Zapisz w Notatniku</li>
+                        <li><kbd>Esc</kbd> - zamknij menu i okienka</li>
+                    </ul>
                     <hr class="about-hr">
                     <strong>Źródła biblioteki dźwięków:</strong>
                     <ul class="about-list">
                         <li>
                             <code>windows-xp-startup.mp3</code><br>
-                            Źródło: <a href="https://www.myinstants.com/en/instant/windows-xp-startup-sound-58970/" target="_blank" class="about-link">MyInstants (Windows XP Startup)</a>
+                            Źródło: <a href="https://www.myinstants.com/en/instant/windows-xp-startup-sound-58970/" target="_blank" rel="noopener" class="about-link">MyInstants (Windows XP Startup)</a>
                         </li>
                         <li>
                             <code>microsoft-windows-xp-shutdown-sound.mp3</code><br>
-                            Źródło: <a href="https://www.myinstants.com/en/instant/windows-xp-shutdown-noise-7521/" target="_blank" class="about-link">MyInstants (Windows XP Shutdown Noise)</a>
+                            Źródło: <a href="https://www.myinstants.com/en/instant/windows-xp-shutdown-noise-7521/" target="_blank" rel="noopener" class="about-link">MyInstants (Windows XP Shutdown Noise)</a>
                         </li>
                         <li>
                             <code>bartosz.mp3</code><br>
-                            Źródło: <a href="https://www.myinstants.com/en/instant/bartosz-52107/" target="_blank" class="about-link">MyInstants (Bartosz)</a>
+                            Źródło: <a href="https://www.myinstants.com/en/instant/bartosz-52107/" target="_blank" rel="noopener" class="about-link">MyInstants (Bartosz)</a>
                         </li>
                     </ul>
                 </div>
             </div>
-        </div>
 
-        <div id="win-browser" class="sys-window" onmousedown="focusWindow(this)">
-            <div class="window-header" onmousedown="dragWindow(event, 'win-browser')">
-                <span class="window-title">🌐 Cyber Netscape Browser</span>
-                <button class="window-close" onclick="closeWindow('win-browser')">✕</button>
-            </div>
-            <div class="window-body browser-body-bg">
-                <div class="browser-top-bar">
-                    <div>
-                        <button onclick="changeBrowserContent('home')" title="Wstecz">⬅️</button>
-                        <button onclick="changeBrowserContent('home')" title="Strona Główna">🏠</button>
-                    </div>
-                    <div class="browser-url-custom" id="browser-url-field">
-                        https://gaming-matrix.net
-                    </div>
-                    <span class="browser-indicator-dot" id="browser-loading-indicator"></span>
-                </div>
-
-                <div class="browser-content-area" id="browser-web-space">
-                    
-                    <div id="web-page-home" class="browser-tab-active">
-                        <h3 class="web-headline-blue">Witaj w sieci przyszłości</h3>
-                        <p class="web-subtext">Brak połączenia z zewnętrznym DNS. System działa w bezpiecznym trybie piaskownicy.</p>
-                        
-                        <div class="web-alert-box">
-                            <strong>⚠️ Wykryto serwer lokalny:</strong> Matrix-Node-7 jest online.
-                        </div>
-
-                        <h4 class="web-headline-green">Zarchiwizowane witryny:</h4>
-                        <ul class="web-site-list">
-                            <li>
-                                <button onclick="changeBrowserContent('news')" class="web-site-link-btn">
-                                    📰 Cyber-Wiadomości Neon City (Wydanie wieczorne)
-                                </button>
-                            </li>
-                            <li>
-                                <button onclick="changeBrowserContent('arcade')" class="web-site-link-btn">
-                                    🕹️ Ukryta minigra: Retro-Arcade Offline Center
-                                </button>
-                            </li>
-                        </ul>
-                    </div>
-
-                    <div id="web-page-news" class="browser-tab-hidden">
-                        <h3 class="web-headline-pink">Neon City Daily News</h3>
-                        <hr class="web-news-hr">
-                        <p class="web-news-text"><strong>[NEWS #1] Wielki wyciek konfiguracji!</strong><br> Haker posługujący się pseudonimem Player_One wykradł pliki konfiguracyjne systemu i umieścił listę cheatów w pliku <code>cheats.txt</code> w Eksploratorze.</p>
-                        <p class="web-news-text"><strong>[NEWS #2] Audio systemowe podkręcone.</strong><br> Inżynierowie dodali nowy, zapętlony mikser audio działający od 0%. Nowe źródła dźwięków zostały zapisane w sekcji O Systemie.</p>
-                        <button onclick="changeBrowserContent('home')" class="web-back-btn">⬅️ Powrót</button>
-                    </div>
-
-                    <div id="web-page-arcade" class="browser-tab-hidden">
-                        <h3 class="web-headline-green">Mini Dino Arcade (Płynna fizyka)</h3>
-                        <p class="dino-hint">Kliknij w obszar gry i używaj <strong>SPACJI / KLIKNIĘCIA STRONY</strong>, aby skakać!</p>
-                        
-                        <div id="dino-browser-container" onclick="jumpBrowserDino()" class="dino-game-container">
-                            <div id="b-dino" class="dino-character">🦖</div>
-                            <div id="b-cactus" class="dino-obstacle">🌵</div>
-                            <div class="dino-floor-line"></div>
-                            <div id="b-score" class="dino-score-board">Punkty: 0</div>
-                            <div id="b-gameover" class="dino-gameover-overlay">
-                                <span class="dino-gameover-text">GAME OVER</span>
-                                <button onclick="resetBrowserDino(event)" class="dino-retry-btn">Zagraj ponownie</button>
-                            </div>
-                        </div>
-
-                        <div class="dino-footer-bar">
-                            <button onclick="changeBrowserContent('home')" class="web-back-btn">⬅️ Powrót do menu</button>
-                            <span class="dino-engine-version">Engine: requestAnimationFrame v2.2</span>
-                        </div>
-                    </div>
-
-                </div>
-            </div>
-        </div>
-
-        <div id="win-files" class="sys-window" onmousedown="focusWindow(this)">
-            <div class="window-header" onmousedown="dragWindow(event, 'win-files')">
-                <span class="window-title">📂 Eksplorator Plików</span>
-                <button class="window-close" onclick="closeWindow('win-files')">✕</button>
-            </div>
-            <div class="window-body">
-                <div class="window-content file-manager">
-                    <div class="file-item file-item-disabled">📁 System32</div>
-                    <div class="file-item file-item-disabled">📁 Gry_Zapisane</div>
-                    
-                    <div class="file-item" onclick="openStaticFile('konfiguracja.ini', '[System]\\nVersion=2.0\\nTheme=CyberRetro_Neon\\nSoundFX=Enabled\\nBootMode=GUI\\nOverclockMode=ULTRA\\n\\n[Hardware]\\nCPU_Allocation=98%\\nGPU_Turbo=Active\\nVRAM_Leak_Fix=True\\nCrtFilterIntensity=0.45\\n\\n[User]\\nUsername=Player_One\\nPrivileges=Root_Access')">📄 konfiguracja.ini</div>
-                    
-                    <div class="file-item" onclick="openStaticFile('cheats.txt', '=== GAMINGOS RETRO CHEATS CORNER ===\\n\\n[TETRIS RETRO]\\n- noclip     : klocki przenikaja przez siebie\\n- lives99    : nieskonczone szanse\\n- slowmo      : spowolnienie czasu o 50%\\n\\n[DINO GAME]\\n- godmode    : niesmiertelnosc na kaktusy\\n- superjump  : wysoki skok (klawisz Space)\\n\\n[SHOOTER]\\n- laser_mega : zmienia podstawowy pistolet w laser\\n- noreload   : brak przeladowania')">📄 cheats.txt</div>
-                    
-                    <div class="file-item" onclick="window.open('https://www.youtube.com/watch?v=jNQXAC9IVRw', '_blank', 'noopener')">📁 fotki_z_wakacji</div>
-                </div>
-            </div>
-        </div>
-
-        <div id="win-term" class="sys-window" onmousedown="focusWindow(this)">
-            <div class="window-header" onmousedown="dragWindow(event, 'win-term')">
-                <span class="window-title">💻 Konsola Systemowa</span>
-                <button class="window-close" onclick="closeWindow('win-term')">✕</button>
-            </div>
-            <div class="window-body terminal-body">
-                <div id="terminal-output" class="terminal-output-area">GamingOS v2.0 Initialization...
-Core Kernel loaded successfully.
-Wpisz 'help', aby zobaczyć listę komend.</div>
-                <div class="term-input-container">
-                    <span class="term-prompt">&gt;</span>
-                    <input type="text" id="terminal-input" onkeydown="handleTerminalCommand(event)" class="term-input-field" autofocus>
-                </div>
-            </div>
-        </div>
-
-        <div id="win-net" class="sys-window tray-popup" onmousedown="focusWindow(this)">
-            <div class="window-header" onmousedown="dragWindow(event, 'win-net')">
-                <span class="window-title">📶 Połączenia sieciowe</span>
-                <button class="window-close" onclick="closeWindow('win-net')">✕</button>
-            </div>
-            <div class="window-body">
-                <div class="window-content">
-                    <div class="tray-pop-line active-net">🟢 Connected: <strong>Cyber_Grid_5G</strong> (100%)</div>
-                    <hr class="win-hr">
-                    <div class="tray-pop-line">🔒 Matrix_Mainframe (Zabezpieczone)</div>
-                    <div class="tray-pop-line">🔓 Guest_Zone_Free</div>
-                </div>
-            </div>
-        </div>
-
-        <div id="win-volume" class="sys-window tray-popup" onmousedown="focusWindow(this)">
-            <div class="window-header" onmousedown="dragWindow(event, 'win-volume')">
-                <span class="window-title">🔊 Mikser głośności</span>
-                <button class="window-close" onclick="closeWindow('win-volume')">✕</button>
-            </div>
-            <div class="window-body">
-                <div class="window-content audio-popup-content">
-                    <label>Master Volume</label>
-                    <input type="range" id="volume-slider" min="0" max="100" value="0" class="win-slider">
-                    <div class="tray-pop-line volume-output-label">Wyjście: Realtek Cyber-Audio Subwoofer</div>
-                </div>
-            </div>
-        </div>
-
-        <div id="win-battery" class="sys-window tray-popup" onmousedown="focusWindow(this)">
-            <div class="window-header" onmousedown="dragWindow(event, 'win-battery')">
-                <span class="window-title">🔋 Zarządzanie energią</span>
-                <button class="window-close" onclick="closeWindow('win-battery')">✕</button>
-            </div>
-            <div class="window-body">
-                <div class="window-content">
-                    <div class="battery-percentage-text">98%</div>
-                    <div class="tray-pop-line">Pozostało: 7 godz. 42 min (Zasilanie z baterii)</div>
-                    <hr class="win-hr">
-                    <div class="tray-pop-line">🚀 Profil: <strong>Tryb Ultra Wydajności</strong></div>
-                </div>
-            </div>
-        </div>
-
-        <div id="win-datetime" class="sys-window tray-popup" onmousedown="focusWindow(this)">
-            <div class="window-header" onmousedown="dragWindow(event, 'win-datetime')">
-                <span class="window-title">📅 Kalendarz i Czas</span>
-                <button class="window-close" onclick="closeWindow('win-datetime')">✕</button>
-            </div>
-            <div class="window-body">
-                <div class="window-content">
-                    <div id="popup-large-time" class="clock-large-time">00:00:00</div>
-                    <div id="popup-large-date" class="clock-large-date">Poniedziałek, 01 Stycznia</div>
-                    <hr class="win-hr">
-					<div class="calendar-grid-mini">
-						<span class="calendar-day-header-monday">Pn</span><span>Wt</span><span>Śr</span><span>Cz</span><span>Pt</span><span>Sb</span><span class="calendar-day-header-sunday">Nd</span>
-						
-						<div id="calendar-days-container"></div>
-					</div>
-                        <p>Strefa: Central European Summer Time (UTC+2)</p>
+            <!-- Alert wirusa (easter egg) -->
+            <div id="win-virus" class="sys-window virus-window" data-title="⚠️ CRITICAL SYSTEM ALERT!" data-icon="💀" data-w="400" data-h="320" data-min-w="300" data-min-h="260">
+                <div class="os-win-body virus-body">
+                    <div class="virus-content">
+                        <div class="virus-icon-huge">💀</div>
+                        <h3 class="virus-title">WYKRYTO ZAGROŻENIE!</h3>
+                        <p class="virus-text">Twój system GamingOS został zainfekowany groźnym trojanem <strong>Trojan.Win32.EndixMalware</strong>.</p>
+                        <p class="virus-text">Pliki systemowe są zagrożone usunięciem!</p>
+                        <a href="https://www.youtube.com/c/Endixendi?sub_confirmation=1" target="_blank" rel="noopener" class="virus-fix-btn">
+                            ⚡ URUCHOM ANTYWIRUS (USUŃ ZAGROŻENIE)
+                        </a>
                     </div>
                 </div>
             </div>
-		
-		<div id="win-virus" class="sys-window virus-window" onmousedown="focusWindow(this)">
-            <div class="window-header virus-header">
-                <span class="window-title">⚠️ CRITICAL SYSTEM ALERT!</span>
-                <button class="window-close" onclick="closeWindow('win-virus')">✕</button>
-            </div>
-            <div class="window-body virus-body">
-                <div class="virus-content">
-                    <div class="virus-icon-huge">💀</div>
-                    <h3 class="virus-title">WYKRYTO ZAGROŻENIE!</h3>
-                    <p class="virus-text">Twój system GamingOS został zainfekowany groźnym trojanem <strong>Trojan.Win32.EndixMalware</strong>.</p>
-                    <p class="virus-text">Pliki systemowe są zagrożone usunięciem!</p>
-                    
-                    <a href="https://www.youtube.com/c/Endixendi?sub_confirmation=1" target="_blank" class="virus-fix-btn">
-                        ⚡ URUCHOM ANTYWIRUS (USUŃ ZAGROŻENIE)
-                    </a>
-                </div>
-            </div>
         </div>
-
-        <div id="shutdown-screen" class="shutdown-overlay">
-            <div class="shutdown-box">
-                <img src="assets/images/logo-kolo.png" alt="Logo" class="shutdown-logo">
-                <h2 class="shutdown-text">Zamykanie systemu...</h2>
-            </div>
-        </div>
-
     </div>
 
-    <div class="pc-taskbar">
-        <div class="taskbar-left">
-            <button class="taskbar-start-btn" onclick="toggleStartMenu(event)">
-                <span class="start-icon">🎮</span> Start
-            </button>
-            <div class="taskbar-shortcuts">
-                <span class="taskbar-icon-fake" title="Notatnik" onclick="openWindow('win-notepad')">📝</span>
-                <span class="taskbar-icon-fake" title="Przeglądarka internetowa" onclick="openWindow('win-browser')">🌐</span>
-                <span class="taskbar-icon-fake" title="Eksplorator plików" onclick="openWindow('win-files')">📂</span>
-                <span class="taskbar-icon-fake" title="Konsola systemowa" onclick="openWindow('win-term')">💻</span>
-            </div>
-        </div>
-
-        <div class="taskbar-apps">
-            <div class="active-app-tab" id="taskbar-status">GamingOS v2.0</div>
-        </div>
-
-        <div class="taskbar-right">
-            <div class="tray-icons">
-                <span class="taskbar-icon-fake tray-icon-clickable" title="Połączenie sieciowe" onclick="openWindow('win-net')">📶</span>
-                <span class="taskbar-icon-fake tray-icon-clickable" title="Dźwięk i głośność" onclick="openWindow('win-volume')">🔊</span>
-                <span class="taskbar-icon-fake tray-icon-clickable" title="Zasilanie systemu" onclick="openWindow('win-battery')">🔋</span>
-            </div>
-            <div class="taskbar-clock-widget tray-icon-clickable" title="Otwórz kalendarz" onclick="openWindow('win-datetime')">
+    <!-- Panel systemowy (pasek zadań) -->
+    <div id="os-panel" class="os-panel" hidden>
+        <button type="button" id="os-start-btn" class="os-start-btn" aria-label="Menu aplikacji" aria-expanded="false">
+            <img src="assets/images/logo-kolo.png" class="os-start-logo" alt="">
+            <span>Start</span>
+        </button>
+        <div class="os-pinned" id="os-pinned"></div>
+        <div class="os-tasks" id="os-tasks" role="tablist"></div>
+        <div class="os-tray">
+            <button type="button" class="os-tray-btn" id="tray-layout" title="Układ klawiatury">PL</button>
+            <button type="button" class="os-tray-btn" id="tray-net" title="Sieć" aria-label="Sieć">📶</button>
+            <button type="button" class="os-tray-btn" id="tray-vol" title="Głośność" aria-label="Głośność">🔈</button>
+            <button type="button" class="os-tray-btn" id="tray-bat" title="Zasilanie" aria-label="Zasilanie">🔋</button>
+            <button type="button" class="os-tray-btn os-bell" id="tray-bell" title="Powiadomienia" aria-label="Powiadomienia">🔔<span class="os-badge" id="bell-badge" hidden>0</span></button>
+            <button type="button" class="os-clock" id="tray-clock" aria-label="Kalendarz i powiadomienia">
                 <span id="pc-time">00:00</span>
                 <span id="pc-date">01.01.2026</span>
+            </button>
+            <button type="button" class="os-showdesk" id="tray-desk" title="Pokaż pulpit" aria-label="Pokaż pulpit"></button>
+        </div>
+    </div>
+
+    <!-- Menu aplikacji -->
+    <div id="os-start" class="os-start" hidden>
+        <div class="os-start-search">
+            <input type="text" id="os-search" placeholder="Szukaj aplikacji…" autocomplete="off" aria-label="Szukaj aplikacji">
+        </div>
+        <div class="os-start-body" id="os-start-body"></div>
+        <div class="os-start-foot">
+            <div class="os-start-user">
+                <img src="assets/images/logo-kolo.png" alt="" class="avatar-img">
+                <span>Player_One</span>
+            </div>
+            <div class="os-start-power">
+                <a href="index.html" class="os-pw-btn" title="Wróć na stronę główną" aria-label="Strona główna">🏠</a>
+                <button type="button" class="os-pw-btn" data-power="lock" title="Zablokuj ekran" aria-label="Zablokuj ekran">🔒</button>
+                <button type="button" class="os-pw-btn" data-power="logout" title="Wyloguj" aria-label="Wyloguj">🚪</button>
+                <button type="button" class="os-pw-btn" data-power="reboot" title="Uruchom ponownie" aria-label="Uruchom ponownie">🔄</button>
+                <button type="button" class="os-pw-btn os-pw-off" data-power="shutdown" title="Wyłącz komputer" aria-label="Wyłącz komputer">⏻</button>
             </div>
         </div>
     </div>
 
-    <script src="assets/js/storage.js"></script>
+    <!-- Okienka z zasobnika -->
+    <div id="pop-net" class="os-pop" hidden></div>
+    <div id="pop-vol" class="os-pop" hidden></div>
+    <div id="pop-bat" class="os-pop" hidden></div>
+    <div id="pop-cal" class="os-pop os-pop-wide" hidden></div>
 
+    <!-- Menu kontekstowe, powiadomienia, okna dialogowe -->
+    <div id="os-ctx" class="os-ctx" hidden></div>
+    <div id="os-toasts" class="os-toasts" aria-live="polite"></div>
+    <div id="os-dialog" class="os-dialog" hidden></div>
+
+    <!-- Wyłączanie / restart / panika jądra -->
+    <div id="shutdown-screen" class="shutdown-overlay">
+        <div class="shutdown-box">
+            <img src="assets/images/logo-kolo.png" alt="Logo" class="shutdown-logo">
+            <h2 class="shutdown-text" id="shutdown-text">Zamykanie systemu...</h2>
+        </div>
+    </div>
+    <pre id="os-panic" class="os-panic" hidden></pre>
+
+    <script src="assets/js/storage.js"></script>
+    <script src="assets/js/pc-fs.js"></script>
+    <script src="assets/js/pc-shell.js"></script>
     <script src="assets/js/pc-mode.js"></script>
     <script src="assets/js/script.js"></script>
 </body>

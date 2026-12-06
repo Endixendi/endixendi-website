@@ -1,0 +1,107 @@
+/* ==========================================================================
+   WARCABY: pionki i damki (wspólny układ planszy w boardgames.css)
+   Pionki są rysowane w CSS, bez obrazków. Gra odbywa się na ciemnych polach.
+   ========================================================================== */
+
+.bg-sq:disabled {
+    cursor: default;
+    opacity: 1;
+}
+
+.ck-piece {
+    display: none;
+}
+
+.ck-piece.w,
+.ck-piece.b {
+    display: block;
+    position: absolute;
+    inset: 10%;
+    z-index: 1;
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+.ck-piece.w {
+    background: radial-gradient(circle at 35% 30%, #ffffff 0%, #ece7d9 45%, #c2bba6 100%);
+    box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.16), inset 0 -4px 6px rgba(0, 0, 0, 0.18), 0 3px 5px rgba(0, 0, 0, 0.45);
+}
+
+.ck-piece.b {
+    background: radial-gradient(circle at 35% 30%, #6a6a76 0%, #33333b 50%, #121216 100%);
+    box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.12), inset 0 -4px 6px rgba(0, 0, 0, 0.4), 0 3px 5px rgba(0, 0, 0, 0.5);
+}
+
+/* Wewnętrzny pierścień pionka */
+.ck-piece.w::before,
+.ck-piece.b::before {
+    content: "";
+    position: absolute;
+    inset: 18%;
+    border-radius: 50%;
+    border: 2px solid rgba(0, 0, 0, 0.14);
+}
+
+.ck-piece.b::before {
+    border-color: rgba(255, 255, 255, 0.16);
+}
+
+/* Damka: złota korona na pionku */
+.ck-piece.king::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 48%;
+    height: 36%;
+    transform: translate(-50%, -50%);
+    background: linear-gradient(#ffe27a, #e0a800);
+    clip-path: polygon(0 100%, 0 20%, 25% 55%, 50% 0, 75% 55%, 100% 20%, 100% 100%);
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5));
+}
+
+/* Podpowiedzi: w warcabach to zawsze pola docelowe (puste), bicie zaznaczone na czerwono */
+.bg-board.cols-10 .bg-sq.hint::before {
+    width: 30%;
+    height: 30%;
+}
+
+.bg-board.cols-10 .bg-sq.hint.cap::before {
+    background: rgba(231, 76, 60, 0.9);
+    border: 0;
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25);
+}
+
+/* Droga już wybrana w serii bić */
+.bg-sq.trail {
+    background-image: linear-gradient(rgba(46, 204, 113, 0.38), rgba(46, 204, 113, 0.38));
+}
+
+/* Figury, które muszą bić (bicie obowiązkowe) */
+.bg-sq.must {
+    animation: ckMust 1.3s ease-in-out infinite;
+}
+
+@keyframes ckMust {
+    0%, 100% { box-shadow: inset 0 0 0 3px rgba(231, 76, 60, 0.25); }
+    50% { box-shadow: inset 0 0 0 3px rgba(231, 76, 60, 0.95); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bg-sq.must {
+        animation: none;
+        box-shadow: inset 0 0 0 3px rgba(231, 76, 60, 0.8);
+    }
+}
+
+@media (max-width: 600px) {
+    .ck-piece.w::before,
+    .ck-piece.b::before {
+        border-width: 1px;
+    }
+
+    .ck-piece.w,
+    .ck-piece.b {
+        inset: 8%;
+    }
+}

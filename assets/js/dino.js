@@ -328,7 +328,7 @@ const ACHIEVEMENTS = [
     { id: 'iceland',     icon: '❄️', name: 'Zimny start',      desc: 'Dotrzyj do Lodowej Krainy.',                                   test: () => run.maxBiome >= 4 },
     { id: 'volcano',     icon: '🌋', name: 'Ogniomistrz',      desc: 'Dotrzyj do Wulkanu.',                                          test: () => run.maxBiome >= 5 },
     { id: 'synthwave',   icon: '🌆', name: 'Retrofalowiec',    desc: 'Dotrzyj do Neonowego Zmierzchu.',                              test: () => run.maxBiome >= 6 },
-    { id: 'konami',      icon: '🎮', name: 'Sekretny kod',     desc: 'Wpisz tajny kod z lat 80. (podpowiedź: strzałki oraz B i A).', test: () => run.konami },
+    { id: 'konami',      icon: '🎮', name: 'Sekretny kod',     desc: 'Wpisz tajny kod z lat 80. (podpowiedź: skok i kucanie).', test: () => run.konami },
     { id: 'recordBreak', icon: '🏅', name: 'Pogromca rekordu', desc: 'Pobij własny rekord (min. 1000 pkt).',                         test: () => run.startHigh >= 1000 && score > run.startHigh }
 ];
 
@@ -1754,7 +1754,7 @@ function renderTop3() {
 
 // --- UKRYTY KOD ---
 
-const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'KeyB', 'KeyA'];
+const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowUp'];
 
 function handleKonami(e) {
     if (e.repeat) return;

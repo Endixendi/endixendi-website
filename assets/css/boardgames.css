@@ -1,0 +1,553 @@
+/* ==========================================================================
+   WSPÓLNE STYLE GIER PLANSZOWYCH (szachy, warcaby)
+   Ładować PO style.css i games.css, a PRZED plikiem danej gry.
+   Kolory pochodzą ze zmiennych motywu (--accent, --card, --border, --muted).
+   ========================================================================== */
+
+/* Karta z grą nie "unosi się" po najechaniu (przeszkadzałoby przy klikaniu pól) */
+.bg-game.card:hover {
+    transform: none;
+}
+
+/* Układ: plansza + panel boczny (na wąskich ekranach jedno pod drugim) */
+.bg-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+}
+
+@media (min-width: 820px) {
+    .bg-layout {
+        grid-template-columns: minmax(0, 640px) minmax(280px, 1fr);
+    }
+}
+
+.bg-board-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 640px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.bg-board-box {
+    position: relative;
+}
+
+/* ==========================================================================
+   PLANSZA
+   ========================================================================== */
+
+.bg-board {
+    --sq-light: color-mix(in srgb, var(--accent) 8%, #c5ced9);
+    --sq-dark: color-mix(in srgb, var(--accent) 34%, #1b2433);
+
+    display: grid;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    container-type: inline-size;
+    border: 2px solid var(--accent);
+    border-radius: 10px;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+    transition: border-color var(--transition);
+}
+
+.bg-board.cols-8 {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-rows: repeat(8, minmax(0, 1fr));
+}
+
+.bg-board.cols-10 {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    grid-template-rows: repeat(10, minmax(0, 1fr));
+}
+
+.bg-sq {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--sq-light);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.bg-sq.dark {
+    background: var(--sq-dark);
+}
+
+/* Ostatni ruch, zaznaczenie, szach (kolejność = priorytet) */
+.bg-sq.last {
+    background-image: linear-gradient(rgba(255, 214, 10, 0.32), rgba(255, 214, 10, 0.32));
+}
+
+.bg-sq.sel {
+    background-image: linear-gradient(rgba(255, 214, 10, 0.55), rgba(255, 214, 10, 0.55));
+    box-shadow: inset 0 0 0 3px rgba(255, 214, 10, 0.95);
+}
+
+.bg-sq.check {
+    background-image: radial-gradient(circle, rgba(231, 76, 60, 0.95) 0%, rgba(231, 76, 60, 0.55) 45%, rgba(231, 76, 60, 0) 75%);
+}
+
+.bg-sq:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: -3px;
+    z-index: 2;
+}
+
+/* Podpowiedzi ruchów: kropka na pustym polu, kółko na polu z biciem */
+.bg-sq.hint::before {
+    content: "";
+    position: absolute;
+    width: 28%;
+    height: 28%;
+    border-radius: 50%;
+    background: rgba(46, 204, 113, 0.8);
+    box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25);
+    pointer-events: none;
+    z-index: 3;
+}
+
+.bg-sq.hint.cap::before {
+    width: 88%;
+    height: 88%;
+    background: transparent;
+    border: 4px solid rgba(231, 76, 60, 0.9);
+    box-shadow: none;
+}
+
+/* Współrzędne (litery i cyfry) przy krawędziach planszy */
+.bg-coord {
+    position: absolute;
+    font-size: clamp(8px, 2.6cqw, 12px);
+    font-weight: 700;
+    line-height: 1;
+    opacity: 0.75;
+    pointer-events: none;
+    color: var(--sq-dark);
+}
+
+.bg-sq.dark .bg-coord {
+    color: var(--sq-light);
+}
+
+.bg-coord-f { right: 3px; bottom: 2px; }
+.bg-coord-r { left: 3px; top: 2px; }
+
+/* ==========================================================================
+   PASKI GRACZY (nazwa, zbite figury, przewaga)
+   ========================================================================== */
+
+.bg-player {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 30px;
+    padding: 2px 4px;
+    font-size: 0.9rem;
+}
+
+.bg-player-name {
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.bg-captured {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0;
+    flex: 1;
+    min-width: 0;
+    line-height: 1;
+}
+
+.bg-adv {
+    color: var(--muted);
+    font-weight: 700;
+    font-size: 0.85rem;
+}
+
+/* ==========================================================================
+   PANEL BOCZNY
+   ========================================================================== */
+
+.bg-side {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+
+.bg-status {
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.03);
+    font-weight: 700;
+    font-size: 1.05rem;
+}
+
+.bg-status.thinking { color: var(--muted); }
+.bg-status.warn { border-color: #e67e22; color: #e67e22; }
+.bg-status.win { border-color: #2ecc71; color: #2ecc71; }
+.bg-status.lose { border-color: #e74c3c; color: #e74c3c; }
+
+.bg-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.bg-actions button {
+    min-height: 44px;
+    text-align: center;
+}
+
+.bg-actions button:disabled,
+.bg-modal-actions button:disabled {
+    opacity: 0.4;
+    cursor: default;
+    pointer-events: none;
+}
+
+.bg-side-title {
+    margin: 4px 0 0;
+}
+
+.bg-moves {
+    list-style: none;
+    margin: 0;
+    padding: 8px 10px;
+    max-height: 230px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.02);
+    font-size: 0.9rem;
+}
+
+.bg-moves li {
+    display: grid;
+    grid-template-columns: 2.4em 1fr 1fr;
+    gap: 6px;
+    padding: 2px 0;
+}
+
+.bg-move-num { color: var(--muted); }
+.bg-move-san { font-variant-numeric: tabular-nums; }
+
+.bg-moves:empty::before {
+    content: "Tu pojawią się ruchy.";
+    color: var(--muted);
+}
+
+.level-hint {
+    margin: 6px 0 0;
+    font-size: 0.85rem;
+}
+
+/* Lista wyboru w panelu ustawień (jak pola formularzy w innych grach) */
+.audio-settings select {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: inherit;
+    font: inherit;
+}
+
+/* ==========================================================================
+   OKNA NA PLANSZY (koniec partii, promocja)
+   ========================================================================== */
+
+.bg-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.72);
+}
+
+.bg-overlay.hidden {
+    display: none;
+}
+
+.bg-modal {
+    max-width: 100%;
+    max-height: 100%;
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 18px 22px;
+    border: 1px solid var(--accent);
+    border-radius: 12px;
+    background: var(--card);
+    text-align: center;
+}
+
+.bg-modal h2 {
+    margin: 0 0 6px;
+}
+
+.bg-modal p {
+    margin: 0 0 12px;
+}
+
+.bg-modal-actions,
+.bg-promo-choices {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+}
+
+.bg-promo-choices {
+    margin-bottom: 12px;
+}
+
+/* ==========================================================================
+   POWIADOMIENIA (odblokowane osiągnięcia)
+   ========================================================================== */
+
+.bg-toasts {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    z-index: 100000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: max-content;
+    max-width: 92vw;
+    pointer-events: none;
+}
+
+.bg-toast {
+    padding: 10px 16px;
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    background: var(--card);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    font-weight: 700;
+    animation: bgToastIn 0.25s ease;
+}
+
+@keyframes bgToastIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* ==========================================================================
+   TELEFON (pionowo): status nad planszą, potem plansza, przyciski i zapis partii
+   ========================================================================== */
+
+@media (max-width: 819.98px) {
+    .bg-game.card {
+        padding: 12px;
+    }
+
+    .bg-layout {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    /* Elementy panelu bocznego wchodzą do wspólnej kolumny i układamy je kolejnością */
+    .bg-side {
+        display: contents;
+    }
+
+    .bg-status { order: 0; }
+    .bg-board-wrap { order: 1; }
+    .bg-actions { order: 2; }
+    .bg-side-title { order: 3; margin: 2px 0 -4px; }
+    .bg-moves { order: 4; max-height: 170px; }
+}
+
+@media (max-width: 600px) {
+    .bg-board {
+        border-width: 1px;
+        border-radius: 8px;
+    }
+
+    .bg-status {
+        padding: 10px 12px;
+        font-size: 1rem;
+    }
+
+    .bg-overlay {
+        padding: 6px;
+    }
+
+    .bg-modal {
+        padding: 12px 14px;
+    }
+
+    .bg-modal h2 {
+        font-size: 1.15rem;
+    }
+
+    .bg-player {
+        font-size: 0.8rem;
+        min-height: 26px;
+    }
+}
+
+/* ==========================================================================
+   TELEFON W POZIOMIE (niska wysokość ekranu): plansza dopasowana do wysokości,
+   obok niej panel boczny
+   ========================================================================== */
+
+@media (orientation: landscape) and (max-height: 600px) {
+    .bg-layout {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 14px;
+    }
+
+    .bg-side {
+        display: flex;
+        gap: 10px;
+    }
+
+    .bg-board-wrap {
+        order: 0;
+        width: min(calc(100dvh - 110px), 560px);
+        max-width: none;
+    }
+
+    .bg-status,
+    .bg-actions,
+    .bg-side-title,
+    .bg-moves {
+        order: 0;
+    }
+
+    .bg-status { padding: 8px 12px; }
+    .bg-actions button { min-height: 38px; }
+    .bg-moves { max-height: 28dvh; }
+}
+
+/* ==========================================================================
+   PRZYCISK PEŁNEGO EKRANU (styl bazowy w games.css): róg paska przeciwnika nad planszą
+   ========================================================================== */
+
+.bg-board-wrap > .fullscreen-btn {
+    top: 0;
+    right: 0;
+}
+
+.bg-board-wrap > .fullscreen-btn + .bg-player {
+    padding-right: 44px;
+}
+
+/* ==========================================================================
+   TRYB PEŁNOEKRANOWY (Fullscreen API + zapasowa klasa .is-fullscreen dla iPhone'a)
+   Pełny ekran obejmuje całą sekcję z grą: planszę, status, przyciski i zapis partii.
+   ========================================================================== */
+
+.bg-game.is-fullscreen,
+.bg-game:fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    display: flex;
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    margin: 0;
+    padding: 12px;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: 0;
+    background: #0a0c10;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.bg-game.is-fullscreen .bg-layout,
+.bg-game:fullscreen .bg-layout {
+    width: 100%;
+    max-width: 1200px;
+    margin: auto;
+}
+
+/* Poziomo: plansza dopasowana do wysokości ekranu, obok niej panel boczny */
+@media (orientation: landscape) {
+    .bg-game.is-fullscreen .bg-layout,
+    .bg-game:fullscreen .bg-layout {
+        display: grid;
+        grid-template-columns: auto minmax(240px, 360px);
+        gap: 18px;
+        justify-content: center;
+        align-items: center;
+    }
+
+    .bg-game.is-fullscreen .bg-side,
+    .bg-game:fullscreen .bg-side {
+        display: flex;
+    }
+
+    .bg-game.is-fullscreen .bg-board-wrap,
+    .bg-game:fullscreen .bg-board-wrap {
+        width: min(calc(100dvh - 110px), 820px);
+        max-width: none;
+        order: 0;
+    }
+
+    .bg-game.is-fullscreen .bg-status,
+    .bg-game.is-fullscreen .bg-actions,
+    .bg-game.is-fullscreen .bg-side-title,
+    .bg-game.is-fullscreen .bg-moves,
+    .bg-game:fullscreen .bg-status,
+    .bg-game:fullscreen .bg-actions,
+    .bg-game:fullscreen .bg-side-title,
+    .bg-game:fullscreen .bg-moves {
+        order: 0;
+    }
+
+    .bg-game.is-fullscreen .bg-moves,
+    .bg-game:fullscreen .bg-moves {
+        max-height: max(90px, calc(100dvh - 340px));
+    }
+}
+
+/* Pionowo (telefon): status, plansza dopasowana do wysokości i przyciski; zapis partii ukryty,
+   żeby wszystko mieściło się na ekranie */
+@media (orientation: portrait) {
+    .bg-game.is-fullscreen .bg-board-wrap,
+    .bg-game:fullscreen .bg-board-wrap {
+        width: min(100%, calc(100dvh - 290px));
+        max-width: none;
+    }
+
+    .bg-game.is-fullscreen .bg-side-title,
+    .bg-game.is-fullscreen .bg-moves,
+    .bg-game:fullscreen .bg-side-title,
+    .bg-game:fullscreen .bg-moves {
+        display: none;
+    }
+}

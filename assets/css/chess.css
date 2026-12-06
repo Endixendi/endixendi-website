@@ -1,0 +1,103 @@
+/* ==========================================================================
+   SZACHY: figury (wspólny układ planszy w boardgames.css)
+   Figury to własne grafiki SVG wstawiane przez chess.js; kolory białych i czarnych nadają zmienne.
+   ========================================================================== */
+
+.chess-piece {
+    display: block;
+    box-sizing: border-box;
+    padding: 2%;
+    pointer-events: none;
+    z-index: 1;
+    filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35));
+}
+
+/* Na planszy figura wypełnia całe pole (nie wpływa na wysokość rzędów) */
+.bg-sq .chess-piece {
+    position: absolute;
+    inset: 0;
+}
+
+.bg-promo-btn .chess-piece {
+    width: 100%;
+    height: 100%;
+}
+
+.chess-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+/* Białe i czarne figury: kolor wypełnienia, obrysu, detali i oka skoczka */
+.chess-piece.w, .chess-cap.w {
+    --pc-fill: #f5f1e8;
+    --pc-line: #25252b;
+    --pc-det: #25252b;
+    --pc-eye: #25252b;
+}
+
+.chess-piece.b, .chess-cap.b {
+    --pc-fill: #4a4a54;
+    --pc-line: #0d0d10;
+    --pc-det: #cfcfda;
+    --pc-eye: #e9e9f0;
+}
+
+.chess-svg .pf { fill: var(--pc-fill); }
+
+.chess-svg .pl {
+    stroke: var(--pc-line);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+}
+
+.chess-svg .pd {
+    stroke: var(--pc-det);
+    stroke-linecap: round;
+    fill: none;
+}
+
+.chess-svg .pe { fill: var(--pc-eye); }
+
+/* Zbite figury przy nazwie gracza (małe, nachodzą na siebie) */
+.chess-cap {
+    display: inline-block;
+    width: 22px;
+    height: 22px;
+    margin-right: -9px;
+}
+
+/* Wybór figury przy promocji */
+.bg-promo-btn {
+    width: 72px;
+    height: 72px;
+    padding: 4px;
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--accent) 34%, #1b2433);
+    cursor: pointer;
+    transition: transform 0.1s ease, border-color 0.2s ease;
+}
+
+.bg-promo-btn:hover {
+    border-color: var(--accent-2);
+}
+
+.bg-promo-btn:active {
+    transform: scale(0.94);
+}
+
+@media (max-width: 600px) {
+    .bg-promo-btn {
+        width: 60px;
+        height: 60px;
+    }
+
+    .chess-cap {
+        width: 19px;
+        height: 19px;
+        margin-right: -8px;
+    }
+}

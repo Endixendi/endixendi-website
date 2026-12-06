@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Szachy online za darmo: zagraj z botem na trzech poziomach trudności. Pełne zasady, cofanie ruchów, osiągnięcia, działa na PC i telefonie.">
+    <title>Endixendi - Szachy</title>
+
+    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/games.css">
+    <link rel="stylesheet" href="assets/css/boardgames.css">
+    <link rel="stylesheet" href="assets/css/chess.css">
+    <link rel="icon" href="assets/images/logo-kolo.png" type="image/png">
+    <noscript><style>#loader { display: none; }</style></noscript>
+</head>
+<body id="top">
+
+    <div id="loader">
+        <img src="assets/images/logo-kolo.png" alt="Loading..." class="loader-logo">
+    </div>
+
+    <div id="menu-placeholder"></div>
+
+    <main id="home">
+
+        <section id="chess-hero" class="mt-16">
+            <div class="card">
+                <h1>Szachy</h1>
+                <p class="lead">
+                    Klasyczna gra strategiczna przeciwko botowi. Wybierz poziom trudności i kolor figur, planuj kilka ruchów do przodu i spróbuj postawić szach mata. Obowiązują pełne zasady: roszada, bicie w przelocie, promocja pionka, pat i remisy. Cofnij ruch, jeśli się pomylisz, i zdobywaj osiągnięcia!
+                </p>
+            </div>
+        </section>
+
+        <section id="chess-game" class="card mt-22 bg-game">
+            <div class="bg-layout">
+
+                <div class="bg-board-wrap">
+                    <button type="button" id="chessFullscreenBtn" class="fullscreen-btn" title="Pełny ekran" aria-label="Pełny ekran">⛶</button>
+                    <div class="bg-player" id="chessTopInfo"></div>
+
+                    <div class="bg-board-box">
+                        <div class="bg-board cols-8" id="chessBoard" role="group" aria-label="Szachownica"></div>
+
+                        <div class="bg-overlay hidden" id="chessPromotion">
+                            <div class="bg-modal">
+                                <h2>Promocja pionka</h2>
+                                <p class="muted">Wybierz figurę:</p>
+                                <div class="bg-promo-choices" id="chessPromotionChoices"></div>
+                                <button type="button" id="chessPromotionCancel" class="ghost">Anuluj</button>
+                            </div>
+                        </div>
+
+                        <div class="bg-overlay hidden" id="chessResult">
+                            <div class="bg-modal">
+                                <h2 id="chessResultTitle">Koniec partii</h2>
+                                <p id="chessResultText"></p>
+                                <div class="bg-modal-actions">
+                                    <button type="button" id="chessResultAgain" class="btn">Zagraj ponownie</button>
+                                    <button type="button" id="chessResultClose" class="ghost">Zamknij</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-player" id="chessBottomInfo"></div>
+                </div>
+
+                <aside class="bg-side">
+                    <div class="bg-status" id="chessStatus" role="status" aria-live="polite">Ładowanie…</div>
+
+                    <div class="bg-actions">
+                        <button type="button" id="chessNewBtn" class="btn">Nowa gra</button>
+                        <button type="button" id="chessUndoBtn" class="ghost" disabled>Cofnij ruch</button>
+                        <button type="button" id="chessFlipBtn" class="ghost">Obróć planszę</button>
+                        <button type="button" id="chessResignBtn" class="ghost" disabled>Poddaj się</button>
+                    </div>
+
+                    <h3 class="bg-side-title">Zapis partii</h3>
+                    <ol class="bg-moves" id="chessMoves" aria-label="Lista ruchów"></ol>
+                </aside>
+
+            </div>
+        </section>
+
+        <section id="chess-controls-info" class="card mt-22">
+            <div class="controls-grid mt-16">
+
+                <div class="controls-left">
+                    <h3>Sterowanie i zasady</h3>
+                    <ul>
+                        <li><strong>Ruch</strong> – kliknij (lub dotknij) swoją figurę, a potem pole docelowe. Zielone kropki pokazują dozwolone ruchy, czerwone kółka bicia.</li>
+                        <li><strong>Roszada</strong> – przesuń króla o dwa pola w stronę wieży.</li>
+                        <li><strong>Promocja</strong> – pionek na ostatniej linii zamienia się w wybraną figurę.</li>
+                        <li><strong>Zapis ruchów</strong> – K król, H hetman, W wieża, G goniec, S skoczek; x oznacza bicie, + szach, # mat.</li>
+                        <li><strong>Remis</strong> – pat, trzykrotne powtórzenie pozycji, reguła 50 ruchów lub zbyt mały materiał.</li>
+                        <li><strong>Cofnij ruch</strong> – cofa Twój ostatni ruch razem z odpowiedzią bota.</li>
+                    </ul>
+                </div>
+
+                <div class="audio-settings mt-16">
+                    <div class="volume-control select-control">
+                        <label for="levelSelect">Poziom trudności bota</label>
+                        <select id="levelSelect">
+                            <option value="easy">Łatwy</option>
+                            <option value="normal">Normalny</option>
+                            <option value="hard">Trudny</option>
+                        </select>
+                        <p class="muted level-hint" id="levelHint"></p>
+                    </div>
+                    <div class="volume-control select-control">
+                        <label for="colorSelect">Twoje figury</label>
+                        <select id="colorSelect">
+                            <option value="white">Białe (zaczynasz)</option>
+                            <option value="black">Czarne</option>
+                            <option value="random">Losowo</option>
+                        </select>
+                    </div>
+                    <div class="volume-control">
+                        <label for="volume-effects">Głośność efektów</label>
+                        <input id="volume-effects" type="range" min="0" max="1" step="0.01" value="0.3">
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <section id="chess-achievements" class="card mt-22">
+            <h3>Osiągnięcia</h3>
+            <p class="muted" id="achievementsProgress"></p>
+            <p class="muted" id="achievementsStats"></p>
+            <ul id="achievementsList" class="achievements-list"></ul>
+            <div class="achievements-actions">
+                <button type="button" id="resetProgressBtn" class="ghost">Wyzeruj rekord i osiągnięcia</button>
+            </div>
+        </section>
+
+        <section id="audio-credits" class="card mt-16">
+            <div>
+                <h3>Źródła dźwięków:</h3>
+                <ul>
+                    <li><strong>Efekty dźwiękowe:</strong> generowane na bieżąco w przeglądarce przez kod gry (Web Audio API), bez plików audio i bez zewnętrznych źródeł.</li>
+                </ul>
+            </div>
+        </section>
+
+    </main>
+
+    <div id="footer-placeholder"></div>
+
+    <script src="assets/js/storage.js"></script>
+    <script src="assets/js/script.js"></script>
+    <script src="assets/js/fullscreen.js"></script>
+    <script src="assets/js/boardgames.js"></script>
+    <script src="assets/js/chess.js"></script>
+
+</body>
+</html>

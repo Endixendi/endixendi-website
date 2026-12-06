@@ -16,7 +16,7 @@
   const MIN_LOADER_MS = 150;
   const MAX_LOADER_MS = 3000;
 
-  const GAME_PAGES = ['dino', 'tetris', 'shooter', 'battleship', 'pc-mode'];
+  const GAME_PAGES = ['dino', 'tetris', 'shooter', 'battleship', 'pc-mode', 'checkers', 'chess'];
   const TOOL_PAGES = ['tools-rec', 'tools-all', 'linux'];
 
   const MANUAL_THEMES = ['theme-red', 'theme-green', 'theme-blue'];
