@@ -51,7 +51,7 @@ Projekt stawia na szybkość i lekkość, bez frameworków (Vanilla Tech Stack):
 * **HTML5** — semantyczna struktura, atrybuty ARIA, `lang="pl"`.
 * **CSS3** — responsywny design z klasami pomocniczymi (`.mt-12`, `.muted`, …) i komponentami. Kolory sterowane zmiennymi CSS (`--accent`, `--accent-2`, `--danger`, `--on-accent`), dzięki czemu motywy (czerwony, zielony, niebieski, sezonowe) działają w całym serwisie. Wyjątek: symulator PC Mode ma własną, stałą paletę.
 * **JavaScript (ES6+)** — gry na `<canvas>` (Dino, Tetris, Shooter) i w DOM (Statki), ładowanie menu i stopki przez `fetch()`, wspólny moduł pełnego ekranu, Audio API oraz bezpieczny wrapper `localStorage`. PC Mode składa się z trzech modułów ładowanych w kolejności `storage.js` → `pc-fs.js` → `pc-shell.js` → `pc-mode.js`.
-* **Reklamy i prywatność** — linki partnerskie mają `rel="sponsored noopener"` i plakietkę „Reklama” (`ads.css`), a filmy YouTube są osadzone przez `youtube-nocookie.com` (tryb rozszerzonej prywatności).
+* **Reklamy i prywatność** — linki partnerskie mają `rel="sponsored noopener"` i plakietkę „Reklama” (`promo-labels.css`), a filmy YouTube są osadzone przez `youtube-nocookie.com` (tryb rozszerzonej prywatności).
 * **Dostępność** — `aria-expanded` w menu, obsługa klawiatury, `:focus-visible`, `prefers-reduced-motion`.
 
 ---
@@ -87,7 +87,7 @@ Wszystko zostaje wyłącznie na urządzeniu użytkownika (szczegóły w `polityk
 ```text
 ├── assets/
 │   ├── css/
-│   │   ├── ads.css           # Oznaczenie banerów partnerskich jako „Reklama” (index.html)
+│   │   ├── promo-labels.css  # Oznaczenie banerów partnerskich jako „Reklama” (index.html)
 │   │   ├── battleship.css    # Style gry Statki
 │   │   ├── boardgames.css    # Wspólne style gier planszowych (Szachy, Warcaby)
 │   │   ├── checkers.css      # Style gry Warcaby

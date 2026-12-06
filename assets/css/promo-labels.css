@@ -1,7 +1,7 @@
 /* Plakietki na banerach (index.html): "Reklama" przy linkach partnerskich,
-   "Społeczność" / "Wsparcie" przy Discordzie i Tipply. Każdy baner ma opis. */
-.shortcut-item.has-ad { position: relative; }
-.ad-tag {
+   "Społeczność" / "Wsparcie" przy Discordzie i Tipply. */
+.shortcut-item.promo-tagged { position: relative; }
+.promo-label {
     position: absolute; left: 4px; top: 4px; z-index: 5;
     padding: 1px 6px; border-radius: 4px;
     background: rgba(0, 0, 0, 0.78); color: #fff;
@@ -9,5 +9,5 @@
     letter-spacing: 0.5px; text-transform: uppercase;
     pointer-events: none;
 }
-.ad-tag-info { background: rgba(32, 90, 160, 0.85); }
-@media (max-width: 768px) { .ad-tag { font-size: 9px; padding: 0 5px; } }
+.promo-label-info { background: rgba(32, 90, 160, 0.85); }
+@media (max-width: 768px) { .promo-label { font-size: 9px; padding: 0 5px; } }
