@@ -911,3 +911,344 @@
         padding: 4px 8px;
     }
 }
+
+/* ==========================================================================
+   STABILNY PASEK STEROWANIA (poza pełnym ekranem)
+   Długość komunikatu "Tura: ..." nie może zmieniać wysokości paska, bo wtedy cała gra
+   przeskakuje w dół. Status jest zawsze w jednym wierszu (za długi tekst ucina się "…"),
+   ustawienia są obok niego (lub pod nim na węższych ekranach), a przyciski w osobnym rzędzie.
+   ========================================================================== */
+.game-wrapper:not(.is-fullscreen):not(:fullscreen) .game-controls-bar {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.game-wrapper:not(.is-fullscreen):not(:fullscreen) .status-indicator {
+    min-width: 0;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+@media (min-width: 769px) {
+    .game-wrapper:not(.is-fullscreen):not(:fullscreen) .game-controls-bar {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        align-items: center;
+        gap: 12px 16px;
+    }
+
+    .game-wrapper:not(.is-fullscreen):not(:fullscreen) .game-controls-bar .settings-row {
+        justify-self: start;
+    }
+}
+
+@media (min-width: 1100px) {
+    .game-wrapper:not(.is-fullscreen):not(:fullscreen) .game-controls-bar {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .game-wrapper:not(.is-fullscreen):not(:fullscreen) .game-controls-bar .settings-row {
+        justify-self: end;
+    }
+
+    .game-wrapper:not(.is-fullscreen):not(:fullscreen) .game-controls-bar .buttons {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 480px) {
+    .game-wrapper:not(.is-fullscreen):not(:fullscreen) .status-indicator {
+        font-size: 0.92rem;
+    }
+}
+
+/* ==========================================================================
+   STATKI 3D - style widoku 3D (dołącz po battleship.css)
+   Plansze 2D zostają w DOM (ukryte wizualnie), bo to na nich działa logika i klawiatura.
+   ========================================================================== */
+
+.game-wrapper.view-3d .board-box {
+    position: relative;
+}
+
+.game-wrapper.view-3d .board-box .battleship-grid {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* Nagłówki plansz (z listą floty) w jednym rzędzie nad sceną 3D */
+.game-wrapper.view-3d .boards-container {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: start;
+    align-content: start;
+    gap: 8px 16px;
+}
+
+.game-wrapper.view-3d .board-box {
+    width: 100%;
+}
+
+.game-wrapper.view-3d .board-header {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+}
+
+.bs3d-wrap {
+    position: relative;
+    grid-column: 1 / -1;
+    align-self: stretch;
+    width: 100%;
+    height: clamp(320px, 62vh, 640px);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    background: #070b14;
+    box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.6);
+}
+
+.bs3d-wrap[hidden] {
+    display: none;
+}
+
+.bs3d-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: crosshair;
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.bs3d-toolbar {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    pointer-events: none;
+}
+
+.bs3d-btn {
+    pointer-events: auto;
+    appearance: none;
+    -webkit-appearance: none;
+    padding: 4px 10px;
+    font: inherit;
+    font-size: 0.8rem;
+    color: #fff;
+    background: rgba(10, 14, 22, 0.7);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    cursor: pointer;
+    backdrop-filter: blur(4px);
+    transition: border-color var(--transition), background var(--transition);
+}
+
+.bs3d-btn:hover,
+.bs3d-btn:focus-visible {
+    border-color: var(--accent);
+}
+
+.bs3d-btn.on {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 25%, rgba(10, 14, 22, 0.7));
+}
+
+.bs3d-hover {
+    position: absolute;
+    right: 10px;
+    bottom: 8px;
+    padding: 2px 8px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--accent);
+    background: rgba(10, 14, 22, 0.7);
+    border-radius: 6px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s;
+}
+
+.bs3d-hint {
+    position: absolute;
+    left: 10px;
+    bottom: 8px;
+    max-width: calc(100% - 120px);
+    font-size: 0.7rem;
+    color: var(--muted);
+    pointer-events: none;
+    text-shadow: 0 0 4px #000;
+}
+
+/* Pełny ekran: scena wypełnia całą resztę wysokości */
+.game-wrapper.is-fullscreen.view-3d .boards-container,
+.game-wrapper:fullscreen.view-3d .boards-container {
+    flex: 1 1 auto;
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: stretch;
+}
+
+.game-wrapper.is-fullscreen.view-3d .bs3d-wrap,
+.game-wrapper:fullscreen.view-3d .bs3d-wrap {
+    height: auto;
+    min-height: 0;
+}
+
+.game-wrapper.is-fullscreen .bs3d-canvas,
+.game-wrapper:fullscreen .bs3d-canvas {
+    touch-action: none;
+}
+
+/* Telefon w poziomie (pasek sterowania po lewej): przycisk widoku na całą szerokość kolumny */
+@media (orientation: landscape) and (max-height: 620px) {
+    .game-wrapper.is-fullscreen .buttons #btn-view,
+    .game-wrapper:fullscreen .buttons #btn-view {
+        grid-column: 1 / -1;
+    }
+
+    .game-wrapper:not(.is-fullscreen):not(:fullscreen).view-3d .bs3d-wrap {
+        height: calc(100dvh - 150px);
+    }
+}
+
+@media (max-width: 520px) {
+    .bs3d-hint {
+        display: none;
+    }
+}
+
+/* Komunikat nad sceną 3D (np. o zmianie jakości) */
+.bs3d-toast {
+    position: absolute;
+    left: 50%;
+    top: 52px;
+    max-width: calc(100% - 24px);
+    padding: 5px 12px;
+    font-size: 0.8rem;
+    text-align: center;
+    color: #fff;
+    background: rgba(10, 14, 22, 0.88);
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    opacity: 0;
+    transform: translate(-50%, -6px);
+    pointer-events: none;
+    transition: opacity 0.25s, transform 0.25s;
+    z-index: 2;
+}
+
+.bs3d-toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
+@media (max-width: 520px) {
+    .bs3d-toolbar {
+        gap: 4px;
+    }
+
+    .bs3d-btn {
+        padding: 3px 8px;
+        font-size: 0.74rem;
+    }
+}
+
+/* Pasek narzędzi 3D: widoki po lewej, narzędzia po prawej */
+.bs3d-toolbar {
+    justify-content: space-between;
+    align-items: flex-start;
+}
+
+.bs3d-grp {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.bs3d-grp.bs3d-right {
+    justify-content: flex-end;
+    margin-left: auto;
+}
+
+@media (max-width: 520px) {
+    .bs3d-grp {
+        gap: 4px;
+    }
+}
+
+/* Panel ustawień sceny (pora dnia, pogoda, flota, jakość, dźwięk) */
+.bs3d-panel {
+    position: absolute;
+    top: 46px;
+    right: 8px;
+    z-index: 3;
+    width: min(250px, calc(100% - 16px));
+    padding: 10px 12px;
+    display: grid;
+    gap: 8px;
+    background: rgba(10, 14, 22, 0.92);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    backdrop-filter: blur(6px);
+}
+
+.bs3d-panel[hidden] {
+    display: none;
+}
+
+.bs3d-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 0.82rem;
+    color: var(--muted);
+}
+
+.bs3d-sel {
+    min-width: 130px;
+    padding: 3px 6px;
+    font: inherit;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+
+.bs3d-sel:focus-visible {
+    outline: 1px solid var(--accent);
+}
+
+@media (max-width: 520px) {
+    .bs3d-panel {
+        top: 84px;
+    }
+}
+
+/* Błysk przy uderzeniu pioruna */
+.bs3d-flash {
+    position: absolute;
+    inset: 0;
+    background: #dfe9ff;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 1;
+}

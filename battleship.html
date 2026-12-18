@@ -27,7 +27,7 @@
             <div class="card">
                 <h1>Statki — Bitwa Morska</h1>
                 <p class="lead">
-                    Klasyczna, turowa gra strategiczna w nowoczesnej, neonowej oprawie. Rozmieść swoją flotę na mapie, wybierz poziom trudności i stań do pojedynku z komputerem. Analizuj Dziennik Pokładowy, namierzaj pozycje wroga i zatop wszystkie okręty przeciwnika, zanim on odkryje Twoje pozycje!
+                    Klasyczna, turowa gra strategiczna w nowoczesnej, neonowej oprawie, którą możesz przełączyć na widok 3D z nocnym morzem i obracaną kamerą. Rozmieść swoją flotę na mapie, wybierz poziom trudności i stań do pojedynku z komputerem. Analizuj Dziennik Pokładowy, namierzaj pozycje wroga i zatop wszystkie okręty przeciwnika, zanim on odkryje Twoje pozycje!
                 </p>
             </div>
         </section>
@@ -65,6 +65,7 @@
                         <button id="btn-clear" class="ghost">Wyczyść</button>
                         <button id="btn-start" class="btn">Start Gry</button>
                         <button id="btn-restart" class="ghost" style="display:none;">Restart</button>
+                        <button id="btn-view" class="ghost" title="Przełącz na widok 3D">🧊 Widok 3D</button>
                         <button id="btn-fullscreen" class="ghost fullscreen-toggle-btn" title="Pełny ekran" aria-label="Pełny ekran">⛶ Pełny ekran</button>
                     </div>
                 </div>
@@ -107,6 +108,7 @@
 							<li><strong>Rozstawianie floty</strong> – Kliknij pole na swojej planszy, aby postawić kolejny statek. <strong>R</strong>, prawy przycisk myszy lub „Obróć” obraca statek, kliknięcie postawionego statku pozwala go przenieść, a „Losuj Ustawienie” i „Wyczyść” przyspieszają całość.</li>
 							<li><strong>Zasady</strong> – <em>Klasyczne</em>: trafienie daje kolejny strzał. <em>Bez dodatkowego ruchu</em>: strzał co turę. <em>Salwa</em>: w turze oddajesz tyle strzałów, ile masz żywych statków.</li>
 							<li><strong>Prowadzenie ostrzału</strong> – Klikaj na prawą planszę („Komputer”), aby namierzać statki wroga. Czerwone pole z iksem <span style="color: var(--danger, #ff4d6d);">[X]</span> oznacza trafienie, a szara kropka [•] oznacza pudło.</li>
+							<li><strong>Widok 3D</strong> – Przycisk „Widok 3D” przełącza grę na nocne morze z modelami statków. To ta sama gra i te same zasady. Przeciągnij, aby obracać kamerę, <strong>Ctrl + kółko</strong> lub „+/−” przybliża, „Auto” przełącza kamerę między planszami przy zmianie tury, a <strong>„Całość”</strong> blokuje kamerę (klik ponownie ją odblokowuje). „🧭” to widok z mostka, „🔁” to powtórka ostatniego strzału lub zatopienia, „📷” zapisuje zrzut ekranu, a „☰” otwiera ustawienia: pora dnia, pogoda (mgła, deszcz, burza), flota (nowoczesna, piraci, sci-fi), jakość i dźwięki 3D. Przy ustawianiu floty i strzelaniu klikasz bezpośrednio w wodę.</li>
 							<li><strong>Dziennik Pokładowy</strong> – Śledź dolny panel komunikatów, gdzie na bieżąco wyświetlają się współrzędne strzałów oraz meldunki o ruchach Twoich i przeciwnika.</li>
 						</ul>
 				</div>
@@ -149,6 +151,7 @@
 							<li>Przegrana: gameover | makkuzu (pixabay.com)</li>
 						</ul>
 					</li>
+					<li><strong>Dźwięki widoku 3D:</strong> pozostałe dźwięki (tonięcie statku, szum morza, wiatr, deszcz, grzmoty, wystrzały armat, syrena alarmowa, róg okrętowy i trzask fajerwerków) nie pochodzą z plików – są tworzone syntetycznie na bieżąco w przeglądarce (Web Audio API).</li>
 				</ul>
 			</div>
 		</section>
